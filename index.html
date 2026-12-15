@@ -180,6 +180,7 @@
     display: flex; flex-wrap: wrap; gap: 10px; align-items: center;
     margin-bottom: 12px;
   }
+  #screenerSelect { min-width: 220px; max-width: 340px; }
   #search {
     flex: 1; min-width: 180px; padding: 10px 14px; border-radius: 10px;
     border: 1px solid var(--border); background: var(--input-bg); color: var(--text); font-size: 13.5px;
@@ -392,6 +393,7 @@
     <div class="pulse-row" id="pulseRow"></div>
 
     <div class="toolbar">
+      <select id="screenerSelect" title="Choose a screener"></select>
       <input type="text" id="search" placeholder="Search symbol or company name…">
       <select id="sortSelect">
         <option value="">Sort: screen default</option>
@@ -406,8 +408,6 @@
         <option value="consecutive_up_days_desc">Up-day Streak ↓</option>
       </select>
     </div>
-
-    <div class="tabs" id="tabs"></div>
 
     <div id="loading">Loading screener data…</div>
     <div class="table-wrap" id="tableWrap" style="display:none;">
@@ -448,24 +448,125 @@
 
 <script>
 // ==================================================================
-// CONFIG: screener tab definitions
+// CONFIG: screener definitions — grouped by category
 // ==================================================================
 const SCREENS = [
-  { id: "all", label: "All Stocks", filter: () => true, defaultSort: (a, b) => b.last_volume - a.last_volume },
-  { id: "volume_surge", label: "Volume Surge", filter: r => r.volume_surge_flag, defaultSort: (a, b) => b.volume_ratio - a.volume_ratio },
-  { id: "delivery_breakout", label: "Delivery Breakout", filter: r => r.delivery_breakout_flag, defaultSort: (a, b) => b.delivery_volume_ratio - a.delivery_volume_ratio },
-  { id: "high_conviction", label: "High Conviction", filter: r => r.last_delivery_pct >= 60 && r.delivery_volume_ratio >= 1.5, defaultSort: (a, b) => b.last_delivery_pct - a.last_delivery_pct },
-  { id: "vcp", label: "VCP Setups", filter: r => r.vcp_flag, defaultSort: (a, b) => b.vcp_score - a.vcp_score },
-  { id: "breakout", label: "20D Breakout", filter: r => r.breakout_flag, defaultSort: (a, b) => b.pct_change - a.pct_change },
-  { id: "golden_cross", label: "Golden Cross", filter: r => r.golden_cross, defaultSort: (a, b) => b.pct_change - a.pct_change },
-  { id: "macd_bull", label: "MACD Bull Cross", filter: r => r.macd_cross === "bull", defaultSort: (a, b) => b.pct_change - a.pct_change },
-  { id: "macd_bear", label: "MACD Bear Cross", filter: r => r.macd_cross === "bear", defaultSort: (a, b) => a.pct_change - b.pct_change },
-  { id: "near_high", label: "Near 52W High", filter: r => r.pct_off_high !== null && r.pct_off_high >= -3, defaultSort: (a, b) => b.pct_off_high - a.pct_off_high },
-  { id: "near_low", label: "Near 52W Low", filter: r => r.pct_off_low !== null && r.pct_off_low <= 3, defaultSort: (a, b) => a.pct_off_low - b.pct_off_low },
-  { id: "oversold", label: "Oversold RSI<30", filter: r => r.rsi14 !== null && r.rsi14 < 30, defaultSort: (a, b) => a.rsi14 - b.rsi14 },
-  { id: "overbought", label: "Overbought RSI>70", filter: r => r.rsi14 !== null && r.rsi14 > 70, defaultSort: (a, b) => b.rsi14 - a.rsi14 },
-  { id: "streaks", label: "Up-day Streaks", filter: r => r.consecutive_up_days >= 4, defaultSort: (a, b) => b.consecutive_up_days - a.consecutive_up_days },
+  // ---- Overview ------------------------------------------------
+  { id: "all", category: "Overview", label: "All Stocks (Top 2000)",
+    filter: () => true,
+    defaultSort: (a, b) => (b.traded_value_cr || 0) - (a.traded_value_cr || 0) },
+  { id: "high_tv", category: "Overview", label: "High Traded Value (>₹100 Cr)",
+    filter: r => (r.traded_value_cr || 0) >= 100,
+    defaultSort: (a, b) => (b.traded_value_cr || 0) - (a.traded_value_cr || 0) },
+  { id: "low_tv", category: "Overview", label: "Low Traded Value (<₹20 Cr)",
+    filter: r => (r.traded_value_cr || 0) < 20,
+    defaultSort: (a, b) => (a.traded_value_cr || 0) - (b.traded_value_cr || 0) },
+
+  // ---- Momentum ------------------------------------------------
+  { id: "volume_surge", category: "Momentum", label: "Volume Surge (Vol ≥ 2x avg)",
+    filter: r => r.volume_surge_flag,
+    defaultSort: (a, b) => (b.volume_ratio || 0) - (a.volume_ratio || 0) },
+  { id: "breakout", category: "Momentum", label: "20D Breakout",
+    filter: r => r.breakout_flag,
+    defaultSort: (a, b) => (b.pct_change || 0) - (a.pct_change || 0) },
+  { id: "near_high", category: "Momentum", label: "Near 52W High (≤ 3% off)",
+    filter: r => r.pct_off_high != null && r.pct_off_high >= -3,
+    defaultSort: (a, b) => (b.pct_off_high ?? -999) - (a.pct_off_high ?? -999) },
+  { id: "breakout_52w", category: "Momentum", label: "At 52W High (≤ 1% off)",
+    filter: r => r.pct_off_high != null && r.pct_off_high >= -1,
+    defaultSort: (a, b) => (b.pct_off_high ?? -999) - (a.pct_off_high ?? -999) },
+  { id: "macd_bull", category: "Momentum", label: "MACD Bull Cross",
+    filter: r => r.macd_cross === "bull",
+    defaultSort: (a, b) => (b.pct_change || 0) - (a.pct_change || 0) },
+  { id: "macd_bear", category: "Momentum", label: "MACD Bear Cross",
+    filter: r => r.macd_cross === "bear",
+    defaultSort: (a, b) => (a.pct_change || 0) - (b.pct_change || 0) },
+  { id: "streaks", category: "Momentum", label: "Up-day Streaks (≥ 4 days)",
+    filter: r => (r.consecutive_up_days || 0) >= 4,
+    defaultSort: (a, b) => (b.consecutive_up_days || 0) - (a.consecutive_up_days || 0) },
+  { id: "strong_move", category: "Momentum", label: "Big Movers (|%Chg| ≥ 5%)",
+    filter: r => Math.abs(r.pct_change || 0) >= 5,
+    defaultSort: (a, b) => Math.abs(b.pct_change || 0) - Math.abs(a.pct_change || 0) },
+
+  // ---- Delivery ------------------------------------------------
+  { id: "delivery_breakout", category: "Delivery", label: "Delivery Breakout",
+    filter: r => r.delivery_breakout_flag,
+    defaultSort: (a, b) => (b.delivery_volume_ratio || 0) - (a.delivery_volume_ratio || 0) },
+  { id: "high_delivery", category: "Delivery", label: "High Delivery % (≥ 70%)",
+    filter: r => (r.last_delivery_pct || 0) >= 70,
+    defaultSort: (a, b) => (b.last_delivery_pct || 0) - (a.last_delivery_pct || 0) },
+  { id: "institutional", category: "Delivery", label: "Institutional Accumulation",
+    filter: r => r.last_delivery_pct != null && r.avg_delivery_pct_20 != null &&
+                 r.last_delivery_pct >= r.avg_delivery_pct_20 &&
+                 (r.delivery_volume_ratio || 0) >= 1.5 &&
+                 r.last_delivery_pct >= 50,
+    defaultSort: (a, b) => (b.delivery_volume_ratio || 0) - (a.delivery_volume_ratio || 0) },
+  { id: "del_plus_vol", category: "Delivery", label: "Delivery + Volume Surge",
+    filter: r => r.volume_surge_flag && (r.last_delivery_pct || 0) >= 50,
+    defaultSort: (a, b) => (b.last_delivery_pct || 0) - (a.last_delivery_pct || 0) },
+  { id: "low_delivery", category: "Delivery", label: "Low Delivery % (≤ 20%)",
+    filter: r => r.last_delivery_pct != null && r.last_delivery_pct <= 20,
+    defaultSort: (a, b) => (a.last_delivery_pct || 0) - (b.last_delivery_pct || 0) },
+
+  // ---- Trend ---------------------------------------------------
+  { id: "golden_cross", category: "Trend", label: "Golden Cross",
+    filter: r => r.golden_cross,
+    defaultSort: (a, b) => (b.pct_change || 0) - (a.pct_change || 0) },
+  { id: "above_200", category: "Trend", label: "Above SMA200",
+    filter: r => r.above_sma200,
+    defaultSort: (a, b) => (b.pct_off_high ?? -999) - (a.pct_off_high ?? -999) },
+  { id: "uptrend", category: "Trend", label: "Healthy Uptrend (RSI 50–70)",
+    filter: r => r.above_sma50 && r.above_sma200 &&
+                 r.rsi14 != null && r.rsi14 >= 50 && r.rsi14 <= 70,
+    defaultSort: (a, b) => (b.rsi14 || 0) - (a.rsi14 || 0) },
+  { id: "pullback", category: "Trend", label: "Pullback to SMA50",
+    filter: r => r.above_sma200 && r.sma50 != null && r.last_close < r.sma50 &&
+                 r.rsi14 != null && r.rsi14 >= 35 && r.rsi14 <= 50,
+    defaultSort: (a, b) => (a.rsi14 ?? 999) - (b.rsi14 ?? 999) },
+  { id: "near_low", category: "Trend", label: "Near 52W Low (≤ 3% above)",
+    filter: r => r.pct_off_low != null && r.pct_off_low <= 3,
+    defaultSort: (a, b) => (a.pct_off_low ?? 999) - (b.pct_off_low ?? 999) },
+
+  // ---- Volatility ----------------------------------------------
+  { id: "vcp", category: "Volatility", label: "VCP Setups",
+    filter: r => r.vcp_flag,
+    defaultSort: (a, b) => (b.vcp_score || 0) - (a.vcp_score || 0) },
+  { id: "low_vol", category: "Volatility", label: "Low Volatility (ATR% ≤ 2)",
+    filter: r => r.natr_pct != null && r.natr_pct <= 2,
+    defaultSort: (a, b) => (a.natr_pct ?? 999) - (b.natr_pct ?? 999) },
+  { id: "high_vol", category: "Volatility", label: "High Volatility (ATR% ≥ 5)",
+    filter: r => r.natr_pct != null && r.natr_pct >= 5,
+    defaultSort: (a, b) => (b.natr_pct || 0) - (a.natr_pct || 0) },
+
+  // ---- Reversal ------------------------------------------------
+  { id: "oversold", category: "Reversal", label: "Oversold (RSI < 30)",
+    filter: r => r.rsi14 != null && r.rsi14 < 30,
+    defaultSort: (a, b) => (a.rsi14 ?? 999) - (b.rsi14 ?? 999) },
+  { id: "overbought", category: "Reversal", label: "Overbought (RSI > 70)",
+    filter: r => r.rsi14 != null && r.rsi14 > 70,
+    defaultSort: (a, b) => (b.rsi14 || 0) - (a.rsi14 || 0) },
+  { id: "macd_reversal", category: "Reversal", label: "MACD Reversal (Bull + RSI < 40)",
+    filter: r => r.macd_cross === "bull" && r.rsi14 != null && r.rsi14 < 40,
+    defaultSort: (a, b) => (a.rsi14 ?? 999) - (b.rsi14 ?? 999) },
+
+  // ---- Combined ------------------------------------------------
+  { id: "high_conviction", category: "Combined", label: "High Conviction (Del ≥ 60% + ratio ≥ 1.5)",
+    filter: r => (r.last_delivery_pct || 0) >= 60 && (r.delivery_volume_ratio || 0) >= 1.5,
+    defaultSort: (a, b) => (b.last_delivery_pct || 0) - (a.last_delivery_pct || 0) },
+  { id: "perfect_storm", category: "Combined", label: "Perfect Storm (Vol + Del + Breakout)",
+    filter: r => r.volume_surge_flag && r.delivery_breakout_flag && r.breakout_flag,
+    defaultSort: (a, b) => (b.pct_change || 0) - (a.pct_change || 0) },
+  { id: "momentum_ignition", category: "Combined", label: "Momentum Ignition (Vol + Breakout + >2%)",
+    filter: r => r.volume_surge_flag && r.breakout_flag && (r.pct_change || 0) > 2,
+    defaultSort: (a, b) => (b.pct_change || 0) - (a.pct_change || 0) },
+  { id: "complete_setup", category: "Combined", label: "Complete Setup (VCP + Trend + Volume)",
+    filter: r => r.vcp_flag && r.above_sma50 && r.above_sma200 && (r.volume_ratio || 0) >= 1.5,
+    defaultSort: (a, b) => (b.vcp_score || 0) - (a.vcp_score || 0) },
 ];
+
+const SCREEN_BY_ID = Object.fromEntries(SCREENS.map(s => [s.id, s]));
+const DEFAULT_SCREEN_ID = "all";
+let currentScreen = SCREEN_BY_ID[DEFAULT_SCREEN_ID];
 
 const COLUMNS = [
   { key: "symbol", label: "Symbol", type: "text" },
@@ -498,9 +599,9 @@ function ensureChartsLoaded() {
   });
   return chartsLoadPromise;
 }
-let currentScreen = SCREENS[0];
+
 let sortState = { key: null, dir: 1 };
-let activeExch = new Set();      // empty = all
+let activeExch = new Set();
 let activeFlags = new Set();
 let activeMacd = new Set();
 
@@ -518,13 +619,17 @@ async function loadData() {
     document.getElementById("loading").style.display = "none";
     document.getElementById("tableWrap").style.display = "block";
     buildExchToggles();
-    buildTabs();
+    buildScreenerSelect();
     buildHead();
     renderPulse();
     render();
+
+    const warm = () => ensureChartsLoaded().catch(() => {});
+    if ("requestIdleCallback" in window) requestIdleCallback(warm, { timeout: 2000 });
+    else setTimeout(warm, 1500);
   } catch (e) {
     document.getElementById("loading").textContent =
-      "Couldn't load data/index.json — run pipeline.py first, then serve this folder over http.";
+      "Couldn't load data/index.json — run the pipeline first, then serve this folder over http.";
   }
 }
 
@@ -539,24 +644,46 @@ function buildExchToggles() {
     chip.onclick = () => {
       if (activeExch.has(ex)) activeExch.delete(ex); else activeExch.add(ex);
       chip.classList.toggle("active");
-      render();
+      scheduleRender();
     };
     wrap.appendChild(chip);
   });
 }
 
-function buildTabs() {
-  const tabsEl = document.getElementById("tabs");
-  tabsEl.innerHTML = "";
-  SCREENS.forEach(screen => {
-    const count = allRows.filter(screen.filter).length;
-    const el = document.createElement("div");
-    el.className = "tab" + (screen.id === currentScreen.id ? " active" : "");
-    el.innerHTML = `${screen.label} <span class="count">${count}</span>`;
-    el.onclick = () => { currentScreen = screen; visibleLimit = 100; sortState = { key: null, dir: 1 }; buildTabs(); render(); };
-    tabsEl.appendChild(el);
+// Build the categorized screener <select> with counts per screen.
+// Default ("all") is selected on load.
+function buildScreenerSelect() {
+  const select = document.getElementById("screenerSelect");
+  const byCat = {};
+  SCREENS.forEach(s => {
+    if (!byCat[s.category]) byCat[s.category] = [];
+    byCat[s.category].push(s);
   });
+  select.innerHTML = "";
+  Object.entries(byCat).forEach(([cat, screens]) => {
+    const og = document.createElement("optgroup");
+    og.label = cat;
+    screens.forEach(s => {
+      const count = allRows.filter(s.filter).length;
+      const opt = document.createElement("option");
+      opt.value = s.id;
+      opt.textContent = `${s.label} — ${count}`;
+      og.appendChild(opt);
+    });
+    select.appendChild(og);
+  });
+  select.value = currentScreen.id;
 }
+
+document.getElementById("screenerSelect").onchange = (e) => {
+  currentScreen = SCREEN_BY_ID[e.target.value] || SCREEN_BY_ID[DEFAULT_SCREEN_ID];
+  visibleLimit = 100;
+  sortState = { key: null, dir: 1 };
+  // Reset explicit sort so the new screen's default sort actually applies.
+  const sortSel = document.getElementById("sortSelect");
+  if (sortSel) sortSel.value = "";
+  render();
+};
 
 function buildHead() {
   const headRow = document.getElementById("headRow");
@@ -580,7 +707,7 @@ document.querySelectorAll(".filter-group .toggle-chip[data-flag]").forEach(chip 
     const flag = chip.dataset.flag;
     if (activeFlags.has(flag)) activeFlags.delete(flag); else activeFlags.add(flag);
     chip.classList.toggle("active");
-    render();
+    scheduleRender();
   };
 });
 document.querySelectorAll(".filter-group .toggle-chip[data-macd]").forEach(chip => {
@@ -588,12 +715,18 @@ document.querySelectorAll(".filter-group .toggle-chip[data-macd]").forEach(chip 
     const m = chip.dataset.macd;
     if (activeMacd.has(m)) activeMacd.delete(m); else activeMacd.add(m);
     chip.classList.toggle("active");
-    render();
+    scheduleRender();
   };
 });
 
+let renderTimer = null;
+function scheduleRender() {
+  clearTimeout(renderTimer);
+  renderTimer = setTimeout(render, 60);
+}
+
 ["fPriceMin","fPriceMax","fPctMin","fPctMax","fVolRatio","fDelRatio","fDelPct","fRsiMin","fRsiMax","fVcp"]
-  .forEach(id => document.getElementById(id).addEventListener("input", render));
+  .forEach(id => document.getElementById(id).addEventListener("input", scheduleRender));
 
 document.getElementById("resetFilters").onclick = () => {
   ["fPriceMin","fPriceMax","fPctMin","fPctMax","fVolRatio","fDelRatio","fDelPct","fRsiMin","fRsiMax","fVcp"]
@@ -640,29 +773,33 @@ function fmtStreak(v) {
 // ==================================================================
 // FILTER + SORT
 // ==================================================================
-function passesFilters(r) {
-  const priceMin = parseFloat(document.getElementById("fPriceMin").value);
-  const priceMax = parseFloat(document.getElementById("fPriceMax").value);
-  const pctMin = parseFloat(document.getElementById("fPctMin").value);
-  const pctMax = parseFloat(document.getElementById("fPctMax").value);
-  const volRatio = parseFloat(document.getElementById("fVolRatio").value);
-  const delRatio = parseFloat(document.getElementById("fDelRatio").value);
-  const delPct = parseFloat(document.getElementById("fDelPct").value);
-  const rsiMin = parseFloat(document.getElementById("fRsiMin").value);
-  const rsiMax = parseFloat(document.getElementById("fRsiMax").value);
-  const vcpMin = parseFloat(document.getElementById("fVcp").value);
+function readFilterValues() {
+  return {
+    priceMin: parseFloat(document.getElementById("fPriceMin").value),
+    priceMax: parseFloat(document.getElementById("fPriceMax").value),
+    pctMin: parseFloat(document.getElementById("fPctMin").value),
+    pctMax: parseFloat(document.getElementById("fPctMax").value),
+    volRatio: parseFloat(document.getElementById("fVolRatio").value),
+    delRatio: parseFloat(document.getElementById("fDelRatio").value),
+    delPct: parseFloat(document.getElementById("fDelPct").value),
+    rsiMin: parseFloat(document.getElementById("fRsiMin").value),
+    rsiMax: parseFloat(document.getElementById("fRsiMax").value),
+    vcpMin: parseFloat(document.getElementById("fVcp").value),
+  };
+}
 
+function passesFilters(r, f) {
   if (activeExch.size && !activeExch.has(r.exch)) return false;
-  if (!isNaN(priceMin) && r.last_close < priceMin) return false;
-  if (!isNaN(priceMax) && r.last_close > priceMax) return false;
-  if (!isNaN(pctMin) && r.pct_change < pctMin) return false;
-  if (!isNaN(pctMax) && r.pct_change > pctMax) return false;
-  if (!isNaN(volRatio) && (r.volume_ratio ?? -Infinity) < volRatio) return false;
-  if (!isNaN(delRatio) && (r.delivery_volume_ratio ?? -Infinity) < delRatio) return false;
-  if (!isNaN(delPct) && (r.last_delivery_pct ?? -Infinity) < delPct) return false;
-  if (!isNaN(rsiMin) && (r.rsi14 ?? -Infinity) < rsiMin) return false;
-  if (!isNaN(rsiMax) && (r.rsi14 ?? Infinity) > rsiMax) return false;
-  if (!isNaN(vcpMin) && (r.vcp_score ?? -Infinity) < vcpMin) return false;
+  if (!isNaN(f.priceMin) && r.last_close < f.priceMin) return false;
+  if (!isNaN(f.priceMax) && r.last_close > f.priceMax) return false;
+  if (!isNaN(f.pctMin) && r.pct_change < f.pctMin) return false;
+  if (!isNaN(f.pctMax) && r.pct_change > f.pctMax) return false;
+  if (!isNaN(f.volRatio) && (r.volume_ratio ?? -Infinity) < f.volRatio) return false;
+  if (!isNaN(f.delRatio) && (r.delivery_volume_ratio ?? -Infinity) < f.delRatio) return false;
+  if (!isNaN(f.delPct) && (r.last_delivery_pct ?? -Infinity) < f.delPct) return false;
+  if (!isNaN(f.rsiMin) && (r.rsi14 ?? -Infinity) < f.rsiMin) return false;
+  if (!isNaN(f.rsiMax) && (r.rsi14 ?? Infinity) > f.rsiMax) return false;
+  if (!isNaN(f.vcpMin) && (r.vcp_score ?? -Infinity) < f.vcpMin) return false;
   for (const flag of activeFlags) if (!r[flag]) return false;
   if (activeMacd.size && !activeMacd.has(r.macd_cross)) return false;
   return true;
@@ -697,7 +834,7 @@ function renderPulse() {
   const highConviction = allRows.filter(r => r.last_delivery_pct >= 60 && r.delivery_volume_ratio >= 1.5).length;
 
   const cards = [
-    { label: "Universe", value: allRows.length, sub: "symbols indexed" },
+    { label: "Universe", value: allRows.length, sub: "top by traded value" },
     { label: "Advancers / Decliners", value: `${advancers} / ${decliners}`, sub: `${((advancers/(allRows.length||1))*100).toFixed(0)}% green today` },
     { label: "Avg Volume Ratio", value: avgVolRatio.toFixed(2) + "x", sub: "vs 20d average" },
     { label: "VCP Setups", value: vcpCount, sub: "score ≥ 65" },
@@ -724,7 +861,8 @@ function render() {
     sortState = { key: k, dir: d === "asc" ? 1 : -1 };
   }
 
-  let rows = allRows.filter(currentScreen.filter).filter(passesFilters);
+  const f = readFilterValues();
+  let rows = allRows.filter(currentScreen.filter).filter(r => passesFilters(r, f));
   if (search) rows = rows.filter(r =>
     r.symbol.toUpperCase().includes(search) ||
     (r.custom_symbol || "").toUpperCase().includes(search));
@@ -769,13 +907,30 @@ function render() {
   }
 
   document.getElementById("footer").textContent =
-    `Showing ${Math.min(rows.length, visibleLimit)} of ${rows.length} matching symbols`;
+    `Showing ${Math.min(rows.length, visibleLimit)} of ${rows.length} matching symbols` +
+    ` · screen: ${currentScreen.label}`;
 }
 
 document.getElementById("tbody").addEventListener("click", (e) => {
   const tr = e.target.closest("tr[data-symbol]");
   if (tr) openDetail(tr.dataset.symbol);
 });
+
+let hoverTimer = null;
+document.getElementById("tbody").addEventListener("mouseover", (e) => {
+  const tr = e.target.closest("tr[data-symbol]");
+  if (!tr) return;
+  const sym = tr.dataset.symbol;
+  if (detailCache.has(sym)) return;
+  clearTimeout(hoverTimer);
+  hoverTimer = setTimeout(() => {
+    fetch(`data/symbols/${encodeURIComponent(sym)}.json`)
+      .then(r => r.ok ? r.json() : null)
+      .then(data => { if (data) detailCache.set(sym, data); })
+      .catch(() => {});
+  }, 150);
+});
+
 document.getElementById("loadMore").addEventListener("click", () => { visibleLimit += 100; render(); });
 let searchTimer = null;
 document.getElementById("search").addEventListener("input", () => {
@@ -861,7 +1016,7 @@ function macdCalc(closes) {
 const overlay = document.getElementById("detailOverlay");
 const detailBody = document.getElementById("detailBody");
 let currentDetailData = null;
-let activeChart = null; // {main, vol, del, rsi, macd} chart instances
+let activeChart = null;
 let currentDtab = "chart";
 
 document.getElementById("detailClose").onclick = () => { overlay.hidden = true; teardownCharts(); };
