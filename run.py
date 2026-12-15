@@ -176,6 +176,32 @@ def load_instruments(access_token: str, raw_dir: Path | None) -> pd.DataFrame:
     return df.drop_duplicates("tradingsymbol").reset_index(drop=True)
 
 
+def prefilter_by_quote(inst: pd.DataFrame, access_token: str,
+                       min_price: float, min_volume: int) -> pd.DataFrame:
+    """One quote call per 500 symbols -> drop penny / illiquid stocks before
+    spending ~0.35s per symbol on historical candles."""
+    syms = inst["tradingsymbol"].tolist()
+    keep = {}
+    for i in range(0, len(syms), 500):
+        chunk = syms[i:i + 500]
+        try:
+            r = requests.get(f"{KITE_API}/quote", headers=kite_headers(access_token),
+                             params=[("i", f"NSE:{s}") for s in chunk], timeout=60)
+            r.raise_for_status()
+            data = r.json().get("data", {})
+        except Exception as e:
+            log(f"  quote prefilter failed ({e}) - skipping prefilter")
+            return inst
+        for key, q in data.items():
+            keep[key.split(":", 1)[1]] = (q.get("last_price") or 0, q.get("volume") or 0)
+        time.sleep(1.1)                      # quote API: 1 request/second
+    ok = {s for s, (px, v) in keep.items() if px >= min_price and v >= min_volume}
+    if not ok:                               # e.g. holiday: volume is 0 everywhere
+        log("  prefilter matched nothing - skipping prefilter")
+        return inst
+    return inst[inst["tradingsymbol"].isin(ok)].reset_index(drop=True)
+
+
 def fetch_history(token: int, access_token: str, limiter: RateLimiter,
                   start: str, end: str):
     url = f"{KITE_API}/instruments/historical/{token}/day"
@@ -455,9 +481,14 @@ def main():
         wanted = {l.strip().upper() for l in Path(args.universe_file).read_text().splitlines()
                   if l.strip() and not l.startswith("#")}
         inst = inst[inst["tradingsymbol"].str.upper().isin(wanted)]
+    log(f"Instruments listed: {len(inst)} NSE equities")
+    if not args.universe_file:
+        inst = prefilter_by_quote(inst, access_token, args.min_price,
+                                  int(args.min_avg_volume * 0.5))
     if args.max_symbols:
         inst = inst.head(args.max_symbols)
-    log(f"Universe: {len(inst)} NSE equities")
+    log(f"Universe after prefilter: {len(inst)} equities "
+        f"(~{len(inst) / 2.8 / 60:.0f} min for candles)")
 
     now = datetime.now(IST)
     start = (now - timedelta(days=args.history_days)).strftime("%Y-%m-%d 00:00:00")
