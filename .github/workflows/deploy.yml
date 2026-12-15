@@ -1,3 +1,6 @@
+
+
+
 name: Build and Deploy Screener
 
 on:
@@ -27,6 +30,19 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
 
     steps:
+    
+      - name: Check secrets
+        env:
+          KITE_API_KEY: ${{ secrets.KITE_API_KEY }}
+          KITE_API_SECRET: ${{ secrets.KITE_API_SECRET }}
+          KITE_USER_ID: ${{ secrets.KITE_USER_ID }}
+          KITE_PASSWORD: ${{ secrets.KITE_PASSWORD }}
+          TOTP_SECRET: ${{ secrets.TOTP_SECRET }}
+        run: |
+          for v in KITE_API_KEY KITE_API_SECRET KITE_USER_ID KITE_PASSWORD TOTP_SECRET; do
+            if [ -n "${!v}" ]; then echo "$v: set"; else echo "$v: MISSING"; fi
+          done
+    
       - name: Checkout repository
         uses: actions/checkout@v6
 
