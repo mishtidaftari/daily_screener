@@ -572,6 +572,13 @@ const COLUMNS = [
 
 let allRows = [];
 let visibleLimit = 100;
+
+// --- Hoisted here so applyTheme() (called by initTheme below) can see
+//     activeChart without hitting a Temporal Dead Zone ReferenceError.
+let currentDetailData = null;
+let activeChart = null;
+let currentDtab = "chart";
+
 const detailCache = new Map();
 let chartsLoadPromise = null;
 function ensureChartsLoaded() {
@@ -1000,9 +1007,6 @@ function macdCalc(closes) {
 // ==================================================================
 const overlay = document.getElementById("detailOverlay");
 const detailBody = document.getElementById("detailBody");
-let currentDetailData = null;
-let activeChart = null;
-let currentDtab = "chart";
 
 document.getElementById("detailClose").onclick = () => { overlay.hidden = true; teardownCharts(); };
 overlay.addEventListener("click", (e) => { if (e.target === overlay) { overlay.hidden = true; teardownCharts(); } });
