@@ -13,9 +13,9 @@ Environment variables (set them as GitHub Actions secrets):
     KITE_ACCESS_TOKEN   (optional) skip login if you already have a token
 
 Usage:
-    python run.py --no-raw-dump
-    python run.py --max-symbols 50          # quick test
-    python run.py --universe-file symbols.txt
+    python run_sqlite.py --no-raw-dump --max-output 2000
+    python run_sqlite.py --max-symbols 50          # quick test
+    python run_sqlite.py --universe-file symbols.txt
 
 Dependencies: requests, pandas, numpy   (TOTP is done with the stdlib)
 """
@@ -89,12 +89,10 @@ def kite_login() -> str:
     s = requests.Session()
     s.headers.update({"User-Agent": UA, "X-Kite-Version": "3"})
 
-    # 1) open the connect login page (sets cookies, gives sess_id)
     r = s.get("https://kite.zerodha.com/connect/login",
               params={"v": "3", "api_key": API_KEY}, timeout=30)
     sess_id = parse_qs(urlparse(r.url).query).get("sess_id", [None])[0]
 
-    # 2) user id + password
     r = s.post("https://kite.zerodha.com/api/login",
                data={"user_id": USER_ID, "password": PASSWORD}, timeout=30)
     j = r.json()
@@ -102,7 +100,6 @@ def kite_login() -> str:
         sys.exit(f"Kite login failed: {j.get('message')}")
     request_id = j["data"]["request_id"]
 
-    # 3) TOTP
     r = s.post("https://kite.zerodha.com/api/twofa",
                data={"user_id": USER_ID, "request_id": request_id,
                      "twofa_value": totp_now(TOTP_SECRET), "twofa_type": "totp",
@@ -111,8 +108,6 @@ def kite_login() -> str:
     if j.get("status") != "success":
         sys.exit(f"Kite 2FA failed: {j.get('message')}")
 
-    # 4) follow redirects manually until request_token shows up
-    #    (we never fetch your app's redirect URL itself)
     url = "https://kite.zerodha.com/connect/finish"
     params = {"api_key": API_KEY, "sess_id": sess_id} if sess_id else \
              {"api_key": API_KEY, "v": "3"}
@@ -132,7 +127,6 @@ def kite_login() -> str:
         sys.exit("Could not obtain request_token. Check that your Kite app's "
                  "redirect URL is set and that the login flow did not change.")
 
-    # 5) exchange for access_token
     checksum = hashlib.sha256((API_KEY + request_token + API_SECRET).encode()).hexdigest()
     r = requests.post(f"{KITE_API}/session/token",
                       data={"api_key": API_KEY, "request_token": request_token,
@@ -178,9 +172,12 @@ def load_instruments(access_token: str, raw_dir: Path | None) -> pd.DataFrame:
 
 
 def prefilter_by_quote(inst: pd.DataFrame, access_token: str,
-                       min_price: float, min_volume: int) -> pd.DataFrame:
+                       min_price: float = 10.0, min_traded_value: float = 0.0) -> pd.DataFrame:
     """One quote call per 500 symbols -> drop penny / illiquid stocks before
-    spending ~0.35s per symbol on historical candles."""
+    spending ~0.35s per symbol on historical candles.
+
+    Kite quote gives last_price and day volume; last_price * volume approximates
+    the day's traded value and is good enough to filter out the long tail."""
     syms = inst["tradingsymbol"].tolist()
     keep = {}
     for i in range(0, len(syms), 500):
@@ -196,7 +193,8 @@ def prefilter_by_quote(inst: pd.DataFrame, access_token: str,
         for key, q in data.items():
             keep[key.split(":", 1)[1]] = (q.get("last_price") or 0, q.get("volume") or 0)
         time.sleep(1.1)                      # quote API: 1 request/second
-    ok = {s for s, (px, v) in keep.items() if px >= min_price and v >= min_volume}
+    ok = {s for s, (px, v) in keep.items()
+          if px >= min_price and (min_traded_value == 0 or px * v >= min_traded_value)}
     if not ok:                               # e.g. holiday: volume is 0 everywhere
         log("  prefilter matched nothing - skipping prefilter")
         return inst
@@ -251,7 +249,7 @@ def fetch_delivery(dates: list[str], raw_dir: Path | None) -> dict:
                f"sec_bhavdata_full_{dt:%d%m%Y}.csv")
         try:
             r = s.get(url, timeout=30)
-            if r.status_code == 404:        # holiday / not published yet
+            if r.status_code == 404:
                 continue
             if r.status_code != 200 or not r.text:
                 raise RuntimeError(f"HTTP {r.status_code}")
@@ -305,12 +303,10 @@ def analyze(sym: str, meta: dict, df: pd.DataFrame):
         return None
     pct = (last / prev - 1) * 100
 
-    # volume
     last_vol = vol.iloc[-1]
     avg_vol20 = vol.iloc[-21:-1].mean()
     vol_ratio = last_vol / avg_vol20 if avg_vol20 > 0 else np.nan
 
-    # delivery
     dq, dp = df["deliv_qty"], df["deliv_per"]
     last_dq, last_dp = dq.iloc[-1], dp.iloc[-1]
     prior_dq, prior_dp = dq.iloc[-21:-1], dp.iloc[-21:-1]
@@ -318,7 +314,6 @@ def analyze(sym: str, meta: dict, df: pd.DataFrame):
     avg_dp20 = prior_dp.mean() if prior_dp.notna().sum() >= 5 else np.nan
     dq_ratio = last_dq / avg_dq20 if avg_dq20 and avg_dq20 > 0 else np.nan
 
-    # moving averages
     s20 = close.rolling(20).mean()
     s50 = close.rolling(50).mean()
     s200 = close.rolling(200).mean()
@@ -327,9 +322,8 @@ def analyze(sym: str, meta: dict, df: pd.DataFrame):
     golden = False
     if s200.notna().iloc[-21:].all():
         cond = (s50 > s200).iloc[-21:]
-        golden = bool(cond.iloc[-1] and not cond.all())     # crossed up in last 20 sessions
+        golden = bool(cond.iloc[-1] and not cond.all())
 
-    # RSI 14 (Wilder)
     delta = close.diff()
     gain = delta.clip(lower=0).ewm(alpha=1 / 14, adjust=False).mean()
     loss = (-delta.clip(upper=0)).ewm(alpha=1 / 14, adjust=False).mean()
@@ -337,13 +331,11 @@ def analyze(sym: str, meta: dict, df: pd.DataFrame):
     rsi = (100 - 100 / (1 + rs)).fillna(100.0)
     rsi14 = rsi.iloc[-1]
 
-    # ATR 14 (Wilder)
     pc = close.shift(1)
     tr = pd.concat([high - low, (high - pc).abs(), (low - pc).abs()], axis=1).max(axis=1)
     atr14 = tr.ewm(alpha=1 / 14, adjust=False).mean().iloc[-1]
     natr = atr14 / last * 100
 
-    # MACD 12/26/9
     macd = close.ewm(span=12, adjust=False).mean() - close.ewm(span=26, adjust=False).mean()
     sig = macd.ewm(span=9, adjust=False).mean()
     d3 = (macd - sig).iloc[-3:]
@@ -353,15 +345,12 @@ def analyze(sym: str, meta: dict, df: pd.DataFrame):
     elif d3.iloc[-1] < 0 and (d3.iloc[:-1] >= 0).any():
         cross = "bear"
 
-    # 52-week range
     hi52, lo52 = high.iloc[-252:].max(), low.iloc[-252:].min()
     off_hi = (last / hi52 - 1) * 100
     off_lo = (last / lo52 - 1) * 100
 
-    # 20-day breakout (close above prior 20-day high)
     breakout = bool(last > high.iloc[-21:-1].max())
 
-    # consecutive up days
     streak = 0
     for a, b in zip(close.iloc[::-1], close.iloc[-2::-1]):
         if a > b:
@@ -369,7 +358,6 @@ def analyze(sym: str, meta: dict, df: pd.DataFrame):
         else:
             break
 
-    # VCP-style score 0-100: tightening range, volume dry-up, trend, near highs
     rng = (high - low) / close * 100
     r_recent, r_before = rng.iloc[-10:].mean(), rng.iloc[-40:-10].mean()
     contraction = clip01(1 - r_recent / r_before) if r_before > 0 else 0
@@ -389,7 +377,7 @@ def analyze(sym: str, meta: dict, df: pd.DataFrame):
     del_breakout = bool(pd.notna(dq_ratio) and dq_ratio >= 2 and pd.notna(last_dp)
                         and pd.notna(avg_dp20) and last_dp > avg_dp20)
 
-    row = {
+    return {
         "symbol": sym,
         "custom_symbol": meta["name"],
         "exch": meta["exch"],
@@ -431,7 +419,6 @@ def analyze(sym: str, meta: dict, df: pd.DataFrame):
         "pct_off_high": rnd(off_hi),
         "pct_off_low": rnd(off_lo),
     }
-    return row
 
 
 def symbol_payload(sym: str, df: pd.DataFrame) -> dict:
@@ -452,7 +439,6 @@ def dump_json(path: Path, obj):
 
 
 def save_sqlite(db_path: Path, rows: list[dict], histories: dict[str, dict], as_of: str):
-    """Persist latest summary and per-symbol history in SQLite."""
     db_path.parent.mkdir(parents=True, exist_ok=True)
     con = sqlite3.connect(db_path)
     try:
@@ -493,17 +479,27 @@ def main():
                     help="do not save raw instruments / bhavcopy files")
     ap.add_argument("--universe-file", default="",
                     help="text file with one NSE symbol per line (default: all NSE EQ)")
-    ap.add_argument("--max-symbols", type=int, default=0, help="limit symbols (testing)")
+    ap.add_argument("--max-symbols", type=int, default=0,
+                    help="limit symbols for testing (before candle download)")
+    ap.add_argument("--max-output", type=int, default=2000,
+                    help="cap output to top-N by latest traded value (default: 2000)")
     ap.add_argument("--min-traded-value-cr", type=float, default=10.0,
                     help="minimum latest-session traded value in crore INR (default: 10)")
-    ap.add_argument("--history-days", type=int, default=400, help="calendar days of candles")
-    ap.add_argument("--delivery-days", type=int, default=30, help="sessions of delivery data")
+    ap.add_argument("--min-price", type=float, default=10.0,
+                    help="prefilter minimum price in INR (default: 10)")
+    ap.add_argument("--no-prefilter", action="store_true",
+                    help="skip the quote prefilter (slower but thorough)")
+    ap.add_argument("--history-days", type=int, default=320,
+                    help="calendar days of candles (default: 320, enough for SMA200)")
+    ap.add_argument("--delivery-days", type=int, default=30,
+                    help="sessions of delivery data (default: 30)")
     ap.add_argument("--workers", type=int, default=3)
     args = ap.parse_args()
 
     out = Path(args.out)
     db_path = Path(args.db) if args.db else out / "screener.db"
-    (out / "symbols").mkdir(parents=True, exist_ok=True)
+    syms_dir = out / "symbols"
+    syms_dir.mkdir(parents=True, exist_ok=True)
     raw_dir = None
     if not args.no_raw_dump:
         raw_dir = out / "raw"
@@ -519,9 +515,24 @@ def main():
     log(f"Instruments listed: {len(inst)} NSE equities")
     if args.max_symbols:
         inst = inst.head(args.max_symbols)
+
+    # ---- quote prefilter (fast) ---------------------------------------
+    # One quote call per 500 symbols; drops penny/illiquid stocks before
+    # spending ~0.35s per symbol on historical candles. Skipped when the
+    # caller supplied an explicit universe.
+    if not args.no_prefilter and not args.universe_file and len(inst) > 0:
+        tv_threshold = args.min_traded_value_cr * 10_000_000 * 0.5  # 50% safety margin
+        log(f"Prefiltering {len(inst)} symbols by quote "
+            f"(min price ₹{args.min_price}, ~min traded ₹{args.min_traded_value_cr*0.5:.1f} Cr)...")
+        t_pf = time.time()
+        before = len(inst)
+        inst = prefilter_by_quote(inst, access_token, args.min_price, tv_threshold)
+        log(f"  prefilter: {before} -> {len(inst)} symbols in {time.time()-t_pf:.0f}s")
+        if len(inst) == 0:
+            sys.exit("Prefilter removed everything. Re-run with --no-prefilter.")
+
     log(f"Universe to scan: {len(inst)} NSE equities "
-        f"(full scan; turnover filter applied after latest daily candles; "
-        f"~{len(inst) / 2.8 / 60:.0f} min for candles)")
+        f"(~{len(inst) / 2.8 / 60:.0f} min for candles)")
 
     now = datetime.now(IST)
     start = (now - timedelta(days=args.history_days)).strftime("%Y-%m-%d 00:00:00")
@@ -564,7 +575,6 @@ def main():
     histories = {}
     latest_dt = datetime.strptime(latest, "%Y-%m-%d")
     for sym, df in frames.items():
-        # drop suspended / stale symbols
         if (latest_dt - datetime.strptime(df["date"].iloc[-1], "%Y-%m-%d")).days > 3:
             continue
         df = df.copy()
@@ -575,8 +585,6 @@ def main():
             p.append(v[1] if v else np.nan)
         df["deliv_qty"], df["deliv_per"] = q, p
 
-        # Latest-session traded value = daily close x daily traded quantity.
-        # 1 crore INR = 10,000,000 INR.
         latest_traded_value = float(df["close"].iloc[-1]) * float(df["volume"].iloc[-1])
         min_traded_value = args.min_traded_value_cr * 10_000_000
         if latest_traded_value < min_traded_value:
@@ -586,19 +594,36 @@ def main():
         if row is None:
             continue
         rows.append(row)
-        payload = symbol_payload(sym, df)
-        histories[sym] = payload
-        dump_json(out / "symbols" / f"{sym}.json", payload)
+        histories[sym] = symbol_payload(sym, df)
 
-    rows.sort(key=lambda r: r["last_volume"], reverse=True)
+    # ---- sort + cap to top N by traded value --------------------------
+    rows.sort(key=lambda r: r.get("traded_value_cr") or 0, reverse=True)
+    total_before_cap = len(rows)
+    if args.max_output and len(rows) > args.max_output:
+        rows = rows[:args.max_output]
+        keep = {r["symbol"] for r in rows}
+        histories = {k: v for k, v in histories.items() if k in keep}
+    log(f"Analysed {total_before_cap} qualifying stocks; "
+        f"writing top {len(rows)} to index.json")
+
+    # ---- write symbol files (only the ones in output) + clean stale ---
+    for sym, payload in histories.items():
+        dump_json(syms_dir / f"{sym}.json", payload)
+    existing = {p.stem for p in syms_dir.glob("*.json")}
+    stale = existing - set(histories.keys())
+    for s in stale:
+        (syms_dir / f"{s}.json").unlink()
+    if stale:
+        log(f"Removed {len(stale)} stale symbol files")
+
     dump_json(out / "index.json", {
         "generated_at": datetime.now(timezone.utc).isoformat(),
         "as_of": latest,
         "count": len(rows),
         "rows": rows,
     })
-    log(f"Wrote {len(rows)} stocks with latest-session traded value >= "
-        f"₹{args.min_traded_value_cr:g} Cr to {out / 'index.json'}")
+    log(f"Wrote {len(rows)} stocks (traded value ≥ ₹{args.min_traded_value_cr:g} Cr, "
+        f"top {args.max_output}) to {out / 'index.json'}")
     save_sqlite(db_path, rows, histories, latest)
     log(f"Updated SQLite database: {db_path} ({len(rows)} summaries, {len(histories)} histories)")
 
