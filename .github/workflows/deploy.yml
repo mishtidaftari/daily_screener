@@ -5,15 +5,22 @@ on:
   push:
     branches:
       - main
+  schedule:
+    - cron: "30 11 * * 1-5"   # 5:00 PM IST, Mon-Fri (after market close)
 
 permissions:
   contents: read
   pages: write
   id-token: write
 
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
 jobs:
   build-and-deploy:
     runs-on: ubuntu-latest
+    timeout-minutes: 45
 
     environment:
       name: github-pages
@@ -27,15 +34,27 @@ jobs:
         uses: actions/setup-python@v6
         with:
           python-version: "3.12"
+          cache: pip
 
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements.txt
 
-      - name: Run data run
+      - name: Run data pipeline
+        env:
+          KITE_API_KEY: ${{ secrets.KITE_API_KEY }}
+          KITE_API_SECRET: ${{ secrets.KITE_API_SECRET }}
+          KITE_USER_ID: ${{ secrets.KITE_USER_ID }}
+          KITE_PASSWORD: ${{ secrets.KITE_PASSWORD }}
+          TOTP_SECRET: ${{ secrets.TOTP_SECRET }}
+        run: python run.py --no-raw-dump
+
+      - name: Prepare site folder
         run: |
-          python run.py --no-raw-dump
+          mkdir -p _site
+          cp index.html _site/
+          cp -r data _site/data
 
       - name: Setup GitHub Pages
         uses: actions/configure-pages@v5
@@ -43,7 +62,7 @@ jobs:
       - name: Upload website
         uses: actions/upload-pages-artifact@v4
         with:
-          path: "."
+          path: "_site"
 
       - name: Deploy to GitHub Pages
         id: deployment
