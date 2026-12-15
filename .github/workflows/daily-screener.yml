@@ -1,9 +1,8 @@
 name: Daily NSE Screener
 
 on:
-  # Run Monday-Friday after the NSE session has normally finished.
   schedule:
-    - cron: '30 12 * * 1-5' # 18:00 IST (GitHub cron is UTC)
+    - cron: '30 12 * * 1-5' # 18:00 IST
   workflow_dispatch:
 
 permissions:
@@ -44,9 +43,14 @@ jobs:
           KITE_USER_ID: ${{ secrets.KITE_USER_ID }}
           KITE_PASSWORD: ${{ secrets.KITE_PASSWORD }}
           TOTP_SECRET: ${{ secrets.TOTP_SECRET }}
-          # Optional: if configured, this token skips the automated login.
           KITE_ACCESS_TOKEN: ${{ secrets.KITE_ACCESS_TOKEN }}
-        run: python run_sqlite.py --no-raw-dump --min-traded-value-cr 10
+        run: >
+          python run_sqlite.py
+          --no-raw-dump
+          --min-traded-value-cr 10
+          --max-output 2000
+          --history-days 320
+          --workers 3
 
       - name: Verify generated dashboard files
         run: |
@@ -55,19 +59,21 @@ jobs:
           python - <<'PY'
           import json
           from pathlib import Path
-          p = Path('data/index.json')
-          obj = json.loads(p.read_text())
-          print(f"Dashboard rows: {len(obj.get('rows', []))}")
+          obj = json.loads(Path('data/index.json').read_text())
+          rows = obj.get('rows', [])
+          print(f"Dashboard rows: {len(rows)} (cap: 2000)")
+          assert len(rows) <= 2000, f"Output exceeded top-2000 cap: {len(rows)}"
+          sym_files = list(Path('data/symbols').glob('*.json'))
+          print(f"Symbol files: {len(sym_files)}")
           print(f"SQLite size: {Path('data/screener.db').stat().st_size:,} bytes")
           PY
 
-      # The repository ignores data/, so force-add the generated files.
       - name: Commit generated screener data
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -f data/index.json data/screener.db
-          git add -f data/symbols/
+          git add -Af data/symbols/
           if ! git diff --cached --quiet; then
             git commit -m "Update screener data [skip ci]"
             git push origin HEAD:${GITHUB_REF_NAME}
