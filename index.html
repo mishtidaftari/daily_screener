@@ -3,1265 +3,988 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Delivery Volume Screener</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
-
+<title>Daily Screener</title>
 <style>
   :root {
     --bg: #F7F4EC;
-    --bg-alt: #EFEAE0;
     --bg-card: #FFFEFC;
     --text: #2B2823;
     --text-dim: #7A7466;
     --border: #E6DFCF;
     --accent: #C2603F;
-    --accent-soft: #F3E2D8;
-    --accent-hover: #A84E33;
     --green: #2F7A4F;
-    --green-soft: #E4F1E7;
     --red: #B3452E;
-    --red-soft: #F6E4DE;
     --amber: #9C6B15;
-    --amber-soft: #FAF0DA;
-    --blue: #3D6E8F;
-    --blue-soft: #E3EEF3;
-    --row-hover: #F1ECE0;
-    --shadow: 0 1px 2px rgba(43,40,35,0.05), 0 4px 16px rgba(43,40,35,0.04);
-    --shadow-lg: 0 8px 30px rgba(43,40,35,0.14), 0 2px 8px rgba(43,40,35,0.08);
-    --input-bg: #FFFEFC;
     --radius: 14px;
-    --serif: "Fraunces", Georgia, "Times New Roman", serif;
+    --shadow: 0 1px 2px rgba(43,40,35,.05), 0 4px 16px rgba(43,40,35,.04);
     --sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
   }
-  [data-theme="dark"] {
-    --bg: #16140F;
-    --bg-alt: #1C1A14;
-    --bg-card: #201E18;
-    --text: #EDE7D9;
-    --text-dim: #9C9483;
-    --border: #332E24;
-    --accent: #E08659;
-    --accent-soft: #3A2A20;
-    --accent-hover: #F0A278;
-    --green: #6FCB92;
-    --green-soft: #1B2E20;
-    --red: #E58267;
-    --red-soft: #34211B;
-    --amber: #E3B65D;
-    --amber-soft: #362A12;
-    --blue: #7FB6D9;
-    --blue-soft: #1B2A32;
-    --row-hover: #2A271E;
-    --shadow: 0 1px 2px rgba(0,0,0,0.3);
-    --shadow-lg: 0 12px 40px rgba(0,0,0,0.5);
-    --input-bg: #1A1812;
-  }
-
   * { box-sizing: border-box; }
-  ::selection { background: var(--accent-soft); color: var(--accent-hover); }
+  html, body { margin: 0; }
   body {
-    margin: 0;
     font-family: var(--sans);
     background: var(--bg);
     color: var(--text);
-    transition: background 0.25s ease, color 0.25s ease;
-    -webkit-font-smoothing: antialiased;
+    font-size: 14px;
+    line-height: 1.45;
   }
-  a { color: inherit; }
+  a { color: var(--accent); }
 
-  ::-webkit-scrollbar { width: 10px; height: 10px; }
-  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 8px; }
-  ::-webkit-scrollbar-track { background: transparent; }
-
+  /* ---------- Header / tabs ---------- */
   header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 16px 24px;
+    position: sticky; top: 0; z-index: 20;
+    background: var(--bg);
     border-bottom: 1px solid var(--border);
-    background: var(--bg-card);
-    position: sticky;
-    top: 0;
-    z-index: 30;
   }
-  header h1 {
-    font-family: var(--serif);
-    font-weight: 600;
-    font-size: 21px;
-    margin: 0;
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    letter-spacing: -0.01em;
+  .header-inner {
+    max-width: 1400px; margin: 0 auto;
+    padding: 12px 20px 0;
   }
-  header h1 .dot {
-    width: 9px; height: 9px; border-radius: 50%;
-    background: var(--green);
-    display: inline-block;
-    box-shadow: 0 0 0 4px var(--green-soft);
+  .brand-row {
+    display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap;
   }
-  #meta { font-size: 12px; color: var(--text-dim); font-family: var(--mono); }
+  .brand { font-size: 1.25rem; font-weight: 700; letter-spacing: -.01em; }
+  .meta { font-size: 12px; color: var(--text-dim); }
+  .tabs {
+    display: flex; gap: 4px; margin-top: 10px;
+  }
+  .tab {
+    appearance: none; border: 0; background: transparent;
+    font: inherit; font-size: 13.5px; font-weight: 600;
+    color: var(--text-dim);
+    padding: 10px 16px;
+    border-bottom: 2px solid transparent;
+    cursor: pointer;
+    margin-bottom: -1px;
+  }
+  .tab:hover { color: var(--text); }
+  .tab.active { color: var(--accent); border-bottom-color: var(--accent); }
 
-  .theme-toggle {
-    display: flex; align-items: center; gap: 8px; cursor: pointer;
-    border: 1px solid var(--border); background: var(--bg-card);
-    border-radius: 20px; padding: 7px 14px; font-size: 13px; color: var(--text);
-    user-select: none; transition: background 0.15s, border-color 0.15s;
-  }
-  .theme-toggle:hover { background: var(--row-hover); border-color: var(--accent); }
-
-  .layout { display: flex; align-items: flex-start; }
-
-  /* -------- sidebar -------- */
-  aside.filters {
-    width: 268px;
-    flex-shrink: 0;
-    padding: 18px 16px 40px 24px;
-    position: sticky;
-    top: 65px;
-    height: calc(100vh - 65px);
-    overflow-y: auto;
-  }
-  .filter-group { margin-bottom: 20px; }
-  .filter-group h3 {
-    font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em;
-    color: var(--text-dim); margin: 0 0 10px 0; font-weight: 600;
-  }
-  .filter-row { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; }
-  .filter-row label { font-size: 12.5px; color: var(--text-dim); flex: 1; }
-  .filter-row input[type="number"] {
-    width: 64px; padding: 5px 7px; border-radius: 7px; border: 1px solid var(--border);
-    background: var(--input-bg); color: var(--text); font-size: 12.5px; font-family: var(--mono);
-  }
-  .toggle-chip {
-    display: inline-flex; align-items: center; gap: 6px;
-    padding: 6px 11px; border-radius: 20px; border: 1px solid var(--border);
-    background: var(--bg-card); font-size: 12px; cursor: pointer; user-select: none;
-    margin: 0 6px 6px 0; color: var(--text-dim); transition: all 0.12s;
-  }
-  .toggle-chip:hover { border-color: var(--accent); color: var(--text); }
-  .toggle-chip.active {
-    background: var(--accent-soft); border-color: var(--accent); color: var(--accent-hover); font-weight: 600;
-  }
-  .toggle-wrap { display: flex; flex-wrap: wrap; }
-  #resetFilters {
-    width: 100%; padding: 8px; border-radius: 8px; border: 1px solid var(--border);
-    background: transparent; color: var(--text-dim); font-size: 12.5px; cursor: pointer;
-    margin-top: 4px;
-  }
-  #resetFilters:hover { color: var(--red); border-color: var(--red); }
-
-  .rangeslider input[type="range"] { width: 100%; accent-color: var(--accent); }
-
-  /* -------- main -------- */
-  main { flex: 1; min-width: 0; padding: 18px 24px 60px 16px; }
-
-  .pulse-row {
-    display: grid;
-    grid-template-columns: repeat(5, 1fr);
-    gap: 12px;
-    margin-bottom: 18px;
-  }
-  .pulse-card {
+  /* ---------- Layout ---------- */
+  main { max-width: 1400px; margin: 0 auto; padding: 20px; }
+  .panel.hidden { display: none; }
+  .card {
     background: var(--bg-card);
     border: 1px solid var(--border);
     border-radius: var(--radius);
-    padding: 14px 16px;
     box-shadow: var(--shadow);
   }
-  .pulse-card .label { font-size: 11px; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.05em; }
-  .pulse-card .value { font-family: var(--serif); font-size: 24px; font-weight: 600; margin-top: 4px; }
-  .pulse-card .sub { font-size: 11.5px; color: var(--text-dim); margin-top: 2px; }
 
+  /* ---------- Filters ---------- */
+  .filters {
+    padding: 16px;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: 12px 14px;
+    margin-bottom: 16px;
+  }
+  .field { display: flex; flex-direction: column; gap: 4px; }
+  .field label {
+    font-size: 11px; text-transform: uppercase; letter-spacing: .04em;
+    color: var(--text-dim); font-weight: 600;
+  }
+  input, select, button { font: inherit; color: var(--text); }
+  input[type="number"], input[type="text"], select {
+    padding: 7px 9px; border: 1px solid var(--border);
+    border-radius: 8px; background: var(--bg-card); width: 100%;
+  }
+  input:focus, select:focus { outline: 2px solid rgba(194,96,63,.25); outline-offset: 0; border-color: var(--accent); }
+  .btn {
+    padding: 8px 14px; border: 1px solid var(--border);
+    border-radius: 8px; background: var(--bg-card);
+    cursor: pointer; font-size: 13px; font-weight: 600;
+    transition: border-color .12s, background .12s;
+    display: inline-flex; align-items: center; gap: 6px;
+  }
+  .btn:hover { border-color: var(--accent); }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .btn.primary:hover { background: #a94f31; }
   .toolbar {
-    display: flex; flex-wrap: wrap; gap: 10px; align-items: center;
+    display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+    margin-bottom: 14px;
+  }
+  .toolbar .spacer { flex: 1; }
+  .toggle-row {
+    display: flex; align-items: center; gap: 8px;
+    font-size: 13px; color: var(--text-dim);
+  }
+  details.advanced { margin-bottom: 16px; }
+  details.advanced > summary {
+    cursor: pointer; font-size: 13px; font-weight: 600;
+    color: var(--text-dim); padding: 6px 0; list-style: none;
+    user-select: none;
+  }
+  details.advanced > summary::-webkit-details-marker { display: none; }
+  details.advanced > summary::before {
+    content: "▸ "; color: var(--accent);
+  }
+  details.advanced[open] > summary::before { content: "▾ "; }
+  details.advanced .filters { margin-top: 4px; }
+
+  /* ---------- Tables ---------- */
+  .table-wrap { overflow: auto; border-radius: var(--radius); }
+  table {
+    border-collapse: collapse; width: 100%;
+    font-size: 13px; min-width: 760px;
+  }
+  th, td {
+    padding: 9px 12px; text-align: right;
+    border-bottom: 1px solid var(--border);
+    white-space: nowrap;
+  }
+  th.left, td.left { text-align: left; }
+  thead th {
+    position: sticky; top: 0; background: var(--bg-card);
+    z-index: 2;
+    font-size: 11.5px; text-transform: uppercase; letter-spacing: .04em;
+    color: var(--text-dim); font-weight: 600;
+    cursor: pointer;
+    user-select: none;
+  }
+  thead th:hover { color: var(--text); }
+  thead th .arrow { font-size: 10px; margin-left: 3px; color: var(--accent); }
+  tbody tr { transition: background .1s; }
+  tbody tr:hover { background: rgba(194,96,63,.05); }
+  tbody tr.selected { background: rgba(194,96,63,.10); }
+  tbody tr { cursor: pointer; }
+  .up { color: var(--green); }
+  .down { color: var(--red); }
+  .mono { font-family: var(--mono); }
+  .empty {
+    padding: 40px 20px; text-align: center;
+    color: var(--text-dim); font-size: 13.5px;
+  }
+
+  /* ---------- Detail panel ---------- */
+  .detail {
+    margin-top: 16px;
+    padding: 16px;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+    gap: 12px 20px;
+  }
+  .detail.hidden { display: none; }
+  .detail-head {
+    grid-column: 1 / -1;
+    display: flex; align-items: center; gap: 10px;
+    padding-bottom: 10px; border-bottom: 1px solid var(--border);
+    margin-bottom: 2px;
+  }
+  .detail-head h3 { margin: 0; font-size: 1rem; }
+  .detail-head .close {
+    margin-left: auto; background: none; border: 0;
+    font-size: 18px; cursor: pointer; color: var(--text-dim);
+    line-height: 1;
+  }
+  .kv { display: flex; flex-direction: column; gap: 2px; }
+  .kv .k {
+    font-size: 10.5px; text-transform: uppercase; letter-spacing: .04em;
+    color: var(--text-dim); font-weight: 600;
+  }
+  .kv .v { font-size: 13px; font-family: var(--mono); }
+
+  /* ---------- Shortlist ---------- */
+  .score {
+    font-family: var(--mono); font-weight: 700; font-size: 13.5px;
+  }
+  .score.high { color: var(--green); }
+  .score.mid { color: var(--amber); }
+  .score.low { color: var(--red); }
+  .pill {
+    display: inline-block; padding: 2px 8px;
+    border-radius: 999px; font-size: 10.5px; font-weight: 600;
+  }
+  .pill.green { background: #E4F1E7; color: var(--green); }
+  .pill.red { background: #F6E4DE; color: var(--red); }
+  .pill.amber { background: #F5EBD5; color: var(--amber); }
+  .note {
+    margin-top: 14px; padding: 12px 16px;
+    font-size: 12px; color: var(--text-dim); line-height: 1.6;
+    background: var(--bg-card); border: 1px solid var(--border);
+    border-radius: var(--radius);
+  }
+  .note strong { color: var(--text); }
+  .legend {
+    display: flex; gap: 14px; flex-wrap: wrap;
+    font-size: 11.5px; color: var(--text-dim);
     margin-bottom: 12px;
   }
-  #screenerSelect { min-width: 220px; max-width: 340px; }
-  #search {
-    flex: 1; min-width: 180px; padding: 10px 14px; border-radius: 10px;
-    border: 1px solid var(--border); background: var(--input-bg); color: var(--text); font-size: 13.5px;
-  }
-  #search:focus { outline: none; border-color: var(--accent); }
-  select, .toolbar select {
-    padding: 9px 11px; border-radius: 10px; border: 1px solid var(--border);
-    background: var(--input-bg); color: var(--text); font-size: 13px;
-  }
-
-  .table-wrap {
-    background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius);
-    overflow: auto; box-shadow: var(--shadow); max-height: 68vh;
-  }
-  table { border-collapse: collapse; width: 100%; font-size: 13px; min-width: 1100px; }
-  thead th {
-    position: sticky; top: 0; background: var(--bg-card); text-align: right;
-    padding: 11px 12px; font-weight: 600; color: var(--text-dim); border-bottom: 1px solid var(--border);
-    cursor: pointer; white-space: nowrap; z-index: 5; font-size: 11.5px; text-transform: uppercase; letter-spacing: 0.03em;
-  }
-  thead th:first-child, thead th:nth-child(2) { text-align: left; }
-  thead th:hover { color: var(--text); }
-  thead th.sorted { color: var(--accent); }
-  thead th .arrow { font-size: 10px; margin-left: 3px; }
-
-  tbody td {
-    padding: 9px 12px; text-align: right; border-bottom: 1px solid var(--border);
-    white-space: nowrap; font-family: var(--mono); font-size: 12.5px;
-  }
-  tbody td:first-child, tbody td:nth-child(2) { text-align: left; font-family: var(--sans); }
-  tbody tr { cursor: pointer; }
-  tbody tr:hover { background: var(--row-hover); }
-  tbody tr:last-child td { border-bottom: none; }
-
-  .sym { font-weight: 700; }
-  .sub { color: var(--text-dim); font-size: 11px; }
-
-  .pos { color: var(--green); }
-  .neg { color: var(--red); }
-
-  .badge {
-    display: inline-block; padding: 2px 8px; border-radius: 6px; font-size: 10.5px; font-weight: 700;
-    font-family: var(--sans); letter-spacing: 0.02em;
-  }
-  .badge.green { background: var(--green-soft); color: var(--green); }
-  .badge.red { background: var(--red-soft); color: var(--red); }
-  .badge.amber { background: var(--amber-soft); color: var(--amber); }
-  .badge.blue { background: var(--blue-soft); color: var(--blue); }
-  .streak { font-size: 11px; }
-
-  .empty { padding: 70px 20px; text-align: center; color: var(--text-dim); font-size: 14px; }
-  #loading { padding: 70px 20px; text-align: center; color: var(--text-dim); }
-
-  footer { text-align: center; color: var(--text-dim); font-size: 12px; padding: 18px; font-family: var(--mono); }
-
-  /* -------- detail overlay -------- */
-  .overlay {
-    position: fixed; inset: 0; background: rgba(20,18,14,0.55); backdrop-filter: blur(3px);
-    display: flex; align-items: center; justify-content: center; z-index: 100; padding: 24px;
-  }
-  .overlay[hidden] { display: none; }
-  .detail-panel {
-    width: 100%; max-width: 1180px; height: 88vh; background: var(--bg); border-radius: 20px;
-    box-shadow: var(--shadow-lg); display: flex; flex-direction: column; overflow: hidden;
-    border: 1px solid var(--border);
-  }
-  .detail-head {
-    display: flex; align-items: center; justify-content: space-between;
-    padding: 18px 24px; border-bottom: 1px solid var(--border); background: var(--bg-card);
-  }
-  .detail-head .titles h2 { font-family: var(--serif); margin: 0; font-size: 22px; display:flex; align-items:baseline; gap:10px; }
-  .detail-head .titles .name { font-size: 13px; color: var(--text-dim); font-weight: 400; }
-  .detail-head .price { font-family: var(--mono); font-size: 15px; margin-top: 3px; color: var(--text-dim); }
-  .close-btn {
-    width: 34px; height: 34px; border-radius: 50%; border: 1px solid var(--border); background: var(--bg-card);
-    color: var(--text-dim); font-size: 16px; cursor: pointer; display: flex; align-items: center; justify-content: center;
-  }
-  .close-btn:hover { background: var(--red-soft); color: var(--red); border-color: var(--red); }
-
-  .detail-tabs { display: flex; gap: 4px; padding: 10px 24px 0 24px; background: var(--bg-card); border-bottom: 1px solid var(--border); }
-  .dtab { padding: 9px 14px; font-size: 13px; color: var(--text-dim); cursor: pointer; border-bottom: 2px solid transparent; }
-  .dtab:hover { color: var(--text); }
-  .dtab.active { color: var(--accent); border-bottom-color: var(--accent); font-weight: 600; }
-
-  .detail-body { flex: 1; overflow-y: auto; padding: 16px 24px 30px 24px; }
-  .chart-controls { display: flex; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
-  #chartMain { width: 100%; height: 360px; border-radius: 12px; overflow: hidden; border: 1px solid var(--border); }
-  #chartVol { width: 100%; height: 90px; margin-top: 6px; border-radius: 12px; overflow: hidden; border: 1px solid var(--border); }
-  #chartDel { width: 100%; height: 90px; margin-top: 6px; border-radius: 12px; overflow: hidden; border: 1px solid var(--border); }
-  #chartRsi, #chartMacd { width: 100%; height: 110px; margin-top: 6px; border-radius: 12px; overflow: hidden; border: 1px solid var(--border); }
-
-  .stat-grid {
-    display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-    gap: 10px; margin-top: 18px;
-  }
-  .stat-tile {
-    background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px;
-  }
-  .stat-tile .k { font-size: 10.5px; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.04em; }
-  .stat-tile .v { font-family: var(--mono); font-size: 15.5px; margin-top: 4px; font-weight: 600; }
-
-  .section-title {
-    font-family: var(--serif); font-size: 16px; font-weight: 600; margin: 22px 0 10px 0;
-  }
-
-  @media (max-width: 1000px) {
-    aside.filters { display: none; }
-    .pulse-row { grid-template-columns: repeat(2, 1fr); }
-  }
+  .legend span { display: inline-flex; align-items: center; gap: 5px; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
 </style>
 </head>
-<body data-theme="light">
+<body>
 
 <header>
-  <h1><span class="dot"></span> Delivery Volume Screener</h1>
-  <div style="display:flex; align-items:center; gap:14px;">
-    <span id="meta"></span>
-    <div class="theme-toggle" id="themeToggle">
-      <span id="themeIcon">🌙</span>
-      <span id="themeLabel">Dark</span>
+  <div class="header-inner">
+    <div class="brand-row">
+      <div class="brand">Daily Screener</div>
+      <div class="meta" id="meta">Loading…</div>
     </div>
+    <nav class="tabs">
+      <button class="tab active" data-tab="screener">Screener</button>
+      <button class="tab" data-tab="shortlist">Next-Day Shortlist</button>
+    </nav>
   </div>
 </header>
 
-<div class="layout">
-  <aside class="filters">
-    <div class="filter-group">
-      <h3>Exchange</h3>
-      <div class="toggle-wrap" id="exchToggles"></div>
-    </div>
+<main>
 
-    <div class="filter-group">
-      <h3>Price Range (₹)</h3>
-      <div class="filter-row"><label>Min</label><input type="number" id="fPriceMin" placeholder="0"></div>
-      <div class="filter-row"><label>Max</label><input type="number" id="fPriceMax" placeholder="∞"></div>
-    </div>
+  <!-- ============ SCREENER TAB ============ -->
+  <section id="tab-screener" class="panel">
 
-    <div class="filter-group">
-      <h3>% Change Today</h3>
-      <div class="filter-row"><label>Min</label><input type="number" id="fPctMin" placeholder="-100"></div>
-      <div class="filter-row"><label>Max</label><input type="number" id="fPctMax" placeholder="100"></div>
-    </div>
-
-    <div class="filter-group">
-      <h3>Volume Ratio ≥</h3>
-      <div class="filter-row"><input type="number" step="0.1" id="fVolRatio" placeholder="0" style="width:100%"></div>
-    </div>
-
-    <div class="filter-group">
-      <h3>Delivery Ratio ≥</h3>
-      <div class="filter-row"><input type="number" step="0.1" id="fDelRatio" placeholder="0" style="width:100%"></div>
-    </div>
-
-    <div class="filter-group">
-      <h3>Delivery % ≥</h3>
-      <div class="filter-row"><input type="number" step="1" id="fDelPct" placeholder="0" style="width:100%"></div>
-    </div>
-
-    <div class="filter-group">
-      <h3>RSI Range</h3>
-      <div class="filter-row"><label>Min</label><input type="number" id="fRsiMin" placeholder="0"></div>
-      <div class="filter-row"><label>Max</label><input type="number" id="fRsiMax" placeholder="100"></div>
-    </div>
-
-    <div class="filter-group">
-      <h3>VCP Score ≥</h3>
-      <div class="filter-row"><input type="number" step="1" id="fVcp" placeholder="0" style="width:100%"></div>
-    </div>
-
-    <div class="filter-group">
-      <h3>Trend</h3>
-      <div class="toggle-wrap">
-        <div class="toggle-chip" data-flag="above_sma50">Above SMA50</div>
-        <div class="toggle-chip" data-flag="above_sma200">Above SMA200</div>
-        <div class="toggle-chip" data-flag="golden_cross">Golden Cross</div>
-        <div class="toggle-chip" data-flag="breakout_flag">20D Breakout</div>
-        <div class="toggle-chip" data-flag="vcp_flag">VCP Flag</div>
-        <div class="toggle-chip" data-flag="volume_surge_flag">Vol Surge</div>
-        <div class="toggle-chip" data-flag="delivery_breakout_flag">Del Breakout</div>
+    <div class="card filters" id="mainFilters">
+      <div class="field">
+        <label>Search symbol</label>
+        <input type="text" id="fSearch" placeholder="e.g. TCS">
+      </div>
+      <div class="field">
+        <label>Exchange</label>
+        <select id="fExch">
+          <option value="">All</option>
+          <option value="NSE">NSE</option>
+          <option value="BSE">BSE</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>% Change ≥</label>
+        <input type="number" id="fPctMin" step="0.1" placeholder="any">
+      </div>
+      <div class="field">
+        <label>Volume × ≥</label>
+        <input type="number" id="fVolMin" step="0.1" placeholder="any">
+      </div>
+      <div class="field">
+        <label>Delivery % ≥</label>
+        <input type="number" id="fDelPctMin" step="1" placeholder="any">
+      </div>
+      <div class="field">
+        <label>RSI min</label>
+        <input type="number" id="fRsiMin" step="1" placeholder="any">
+      </div>
+      <div class="field">
+        <label>RSI max</label>
+        <input type="number" id="fRsiMax" step="1" placeholder="any">
+      </div>
+      <div class="field">
+        <label>VCP Score ≥</label>
+        <input type="number" id="fVcpMin" step="1" placeholder="any">
+      </div>
+      <div class="field">
+        <label>Trend</label>
+        <select id="fTrend">
+          <option value="">All</option>
+          <option value="above50">Above SMA50</option>
+          <option value="above200">Above SMA200</option>
+          <option value="golden">Golden Cross</option>
+        </select>
       </div>
     </div>
 
-    <div class="filter-group">
-      <h3>MACD</h3>
-      <div class="toggle-wrap">
-        <div class="toggle-chip" data-macd="bull">Bull Cross</div>
-        <div class="toggle-chip" data-macd="bear">Bear Cross</div>
+    <details class="advanced" id="advancedFilters">
+      <summary>Show advanced filters</summary>
+      <div class="card filters">
+        <div class="field">
+          <label>Price min</label>
+          <input type="number" id="fPriceMin" step="1" placeholder="any">
+        </div>
+        <div class="field">
+          <label>Price max</label>
+          <input type="number" id="fPriceMax" step="1" placeholder="any">
+        </div>
+        <div class="field">
+          <label>Delivery Vol × ≥</label>
+          <input type="number" id="fDelVolMin" step="0.1" placeholder="any">
+        </div>
+        <div class="field">
+          <label>ATR % ≤</label>
+          <input type="number" id="fAtrMax" step="0.1" placeholder="any">
+        </div>
+        <div class="field">
+          <label>MACD cross</label>
+          <select id="fMacd">
+            <option value="">Any</option>
+            <option value="yes">Yes</option>
+            <option value="no">No</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>20D breakout</label>
+          <select id="fBreakout">
+            <option value="">Any</option>
+            <option value="yes">Yes</option>
+            <option value="no">No</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>VCP flag</label>
+          <select id="fVcpFlag">
+            <option value="">Any</option>
+            <option value="yes">Yes</option>
+            <option value="no">No</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Volume surge</label>
+          <select id="fVolSurge">
+            <option value="">Any</option>
+            <option value="yes">Yes</option>
+            <option value="no">No</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Delivery breakout</label>
+          <select id="fDelBreakout">
+            <option value="">Any</option>
+            <option value="yes">Yes</option>
+            <option value="no">No</option>
+          </select>
+        </div>
       </div>
-    </div>
-
-    <button id="resetFilters">Reset all filters</button>
-  </aside>
-
-  <main>
-    <div class="pulse-row" id="pulseRow"></div>
+    </details>
 
     <div class="toolbar">
-      <select id="screenerSelect" title="Choose a screener"></select>
-      <input type="text" id="search" placeholder="Search symbol or company name…">
-      <select id="sortSelect">
-        <option value="">Sort: screen default</option>
-        <option value="pct_change_desc">% Change ↓</option>
-        <option value="pct_change_asc">% Change ↑</option>
-        <option value="volume_ratio_desc">Volume Ratio ↓</option>
-        <option value="delivery_volume_ratio_desc">Delivery Ratio ↓</option>
-        <option value="vcp_score_desc">VCP Score ↓</option>
-        <option value="rsi14_desc">RSI ↓</option>
-        <option value="rsi14_asc">RSI ↑</option>
-        <option value="natr_pct_desc">Volatility (ATR%) ↓</option>
-        <option value="consecutive_up_days_desc">Up-day Streak ↓</option>
-      </select>
+      <button class="btn" id="resetBtn">Reset filters</button>
+      <label class="toggle-row">
+        <input type="checkbox" id="showAllCols"> Show all columns
+      </label>
+      <span class="spacer"></span>
+      <span class="meta" id="resultCount"></span>
+      <button class="btn" id="exportScreener">⬇ Export CSV</button>
     </div>
 
-    <div id="loading">Loading screener data…</div>
-    <div class="table-wrap" id="tableWrap" style="display:none;">
-      <table>
-        <thead><tr id="headRow"></tr></thead>
-        <tbody id="tbody"></tbody>
+    <div class="card table-wrap">
+      <table id="screenerTable">
+        <thead id="screenerHead"></thead>
+        <tbody id="screenerBody"></tbody>
       </table>
     </div>
-    <div style="display:flex;justify-content:center;padding:12px;"><button id="loadMore" type="button" style="display:none;padding:9px 18px;border:1px solid var(--border);border-radius:9px;background:var(--bg-card);color:var(--text);cursor:pointer;">Load next 100</button></div>
-    <div class="empty" id="emptyState" style="display:none;">No stocks match this screen + filter combination.</div>
 
-    <footer id="footer"></footer>
-  </main>
-</div>
+    <div class="card detail hidden" id="detailPanel"></div>
+  </section>
 
-<div class="overlay" id="detailOverlay" hidden>
-  <div class="detail-panel">
-    <div class="detail-head">
-      <div class="titles">
-        <h2 id="detailSymbol">—</h2>
-        <div class="price" id="detailPrice"></div>
+  <!-- ============ SHORTLIST TAB ============ -->
+  <section id="tab-shortlist" class="panel hidden">
+
+    <div class="card filters" id="shortlistFilters">
+      <div class="field">
+        <label>Top N</label>
+        <select id="slTopN">
+          <option value="20">Top 20</option>
+          <option value="30" selected>Top 30</option>
+          <option value="50">Top 50</option>
+          <option value="100">Top 100</option>
+        </select>
       </div>
-      <div style="display:flex; align-items:center; gap:10px;">
-        <div id="detailBadges"></div>
-        <div class="close-btn" id="detailClose">✕</div>
+      <div class="field">
+        <label>Min price ₹</label>
+        <input type="number" id="slMinPrice" value="20" step="1">
+      </div>
+      <div class="field">
+        <label>Min volume ×</label>
+        <input type="number" id="slMinVol" value="1.0" step="0.1">
+      </div>
+      <div class="field">
+        <label>Max ATR %</label>
+        <input type="number" id="slMaxAtr" value="8" step="0.5">
       </div>
     </div>
-    <div class="detail-tabs">
-      <div class="dtab active" data-dtab="chart">Chart</div>
-      <div class="dtab" data-dtab="technicals">Technicals</div>
-      <div class="dtab" data-dtab="delivery">Delivery &amp; Volume</div>
+
+    <div class="legend">
+      <span><span class="dot" style="background:var(--green)"></span> Score ≥ 70 (strong)</span>
+      <span><span class="dot" style="background:var(--amber)"></span> 50–70 (watch)</span>
+      <span><span class="dot" style="background:var(--red)"></span> &lt; 50 (weak)</span>
     </div>
-    <div class="detail-body" id="detailBody">
-      <div id="loadingDetail" style="text-align:center; color:var(--text-dim); padding:60px;">Loading stock data…</div>
+
+    <div class="toolbar">
+      <button class="btn" id="slRefresh">↻ Re-score</button>
+      <span class="spacer"></span>
+      <span class="meta" id="slMeta"></span>
+      <button class="btn" id="slExport">⬇ Export CSV</button>
     </div>
-  </div>
-</div>
+
+    <div class="card table-wrap">
+      <table id="shortlistTable">
+        <thead>
+          <tr>
+            <th class="left">#</th>
+            <th class="left">Symbol</th>
+            <th>LTP</th>
+            <th>% Chg</th>
+            <th>Vol ×</th>
+            <th>Del Vol ×</th>
+            <th>RSI</th>
+            <th>VCP</th>
+            <th class="left">Trend</th>
+            <th>Breakout</th>
+            <th>Score</th>
+          </tr>
+        </thead>
+        <tbody id="shortlistBody"></tbody>
+      </table>
+    </div>
+
+    <div class="note">
+      <strong>How the score works (0–100):</strong>
+      VCP score 25% · Volume ratio 15% · Delivery volume ratio 15% ·
+      RSI zone 15% (55–70 = full marks) · Trend 15% (SMA50 + SMA200 + Golden Cross) ·
+      Breakout flag 10% · VCP flag 5%.
+      Rows are first passed through the hard filters above, then ranked by score.
+    </div>
+  </section>
+
+</main>
 
 <script>
-// ==================================================================
-// CONFIG: screener definitions — grouped by category
-// ==================================================================
-const SCREENS = [
-  // ---- Overview ------------------------------------------------
-  { id: "all", category: "Overview", label: "All Stocks (Top 2000)",
-    filter: () => true,
-    defaultSort: (a, b) => (b.traded_value_cr || 0) - (a.traded_value_cr || 0) },
-  { id: "high_tv", category: "Overview", label: "High Traded Value (>₹100 Cr)",
-    filter: r => (r.traded_value_cr || 0) >= 100,
-    defaultSort: (a, b) => (b.traded_value_cr || 0) - (a.traded_value_cr || 0) },
-  { id: "low_tv", category: "Overview", label: "Low Traded Value (<₹20 Cr)",
-    filter: r => (r.traded_value_cr || 0) < 20,
-    defaultSort: (a, b) => (a.traded_value_cr || 0) - (b.traded_value_cr || 0) },
+/* ============================================================
+   Shared helpers
+   ============================================================ */
+const fmt = (v, d = 2) =>
+  v === null || v === undefined || Number.isNaN(Number(v))
+    ? '—'
+    : Number(v).toFixed(d);
 
-  // ---- Momentum ------------------------------------------------
-  { id: "volume_surge", category: "Momentum", label: "Volume Surge (Vol ≥ 2x avg)",
-    filter: r => r.volume_surge_flag,
-    defaultSort: (a, b) => (b.volume_ratio || 0) - (a.volume_ratio || 0) },
-  { id: "breakout", category: "Momentum", label: "20D Breakout",
-    filter: r => r.breakout_flag,
-    defaultSort: (a, b) => (b.pct_change || 0) - (a.pct_change || 0) },
-  { id: "near_high", category: "Momentum", label: "Near 52W High (≤ 3% off)",
-    filter: r => r.pct_off_high != null && r.pct_off_high >= -3,
-    defaultSort: (a, b) => (b.pct_off_high ?? -999) - (a.pct_off_high ?? -999) },
-  { id: "breakout_52w", category: "Momentum", label: "At 52W High (≤ 1% off)",
-    filter: r => r.pct_off_high != null && r.pct_off_high >= -1,
-    defaultSort: (a, b) => (b.pct_off_high ?? -999) - (a.pct_off_high ?? -999) },
-  { id: "macd_bull", category: "Momentum", label: "MACD Bull Cross",
-    filter: r => r.macd_cross === "bull",
-    defaultSort: (a, b) => (b.pct_change || 0) - (a.pct_change || 0) },
-  { id: "macd_bear", category: "Momentum", label: "MACD Bear Cross",
-    filter: r => r.macd_cross === "bear",
-    defaultSort: (a, b) => (a.pct_change || 0) - (b.pct_change || 0) },
-  { id: "streaks", category: "Momentum", label: "Up-day Streaks (≥ 4 days)",
-    filter: r => (r.consecutive_up_days || 0) >= 4,
-    defaultSort: (a, b) => (b.consecutive_up_days || 0) - (a.consecutive_up_days || 0) },
-  { id: "strong_move", category: "Momentum", label: "Big Movers (|%Chg| ≥ 5%)",
-    filter: r => Math.abs(r.pct_change || 0) >= 5,
-    defaultSort: (a, b) => Math.abs(b.pct_change || 0) - Math.abs(a.pct_change || 0) },
+const fmtInt = (v) =>
+  v === null || v === undefined || Number.isNaN(Number(v)) ? '—' : String(Math.round(v));
 
-  // ---- Delivery ------------------------------------------------
-  { id: "delivery_breakout", category: "Delivery", label: "Delivery Breakout",
-    filter: r => r.delivery_breakout_flag,
-    defaultSort: (a, b) => (b.delivery_volume_ratio || 0) - (a.delivery_volume_ratio || 0) },
-  { id: "high_delivery", category: "Delivery", label: "High Delivery % (≥ 70%)",
-    filter: r => (r.last_delivery_pct || 0) >= 70,
-    defaultSort: (a, b) => (b.last_delivery_pct || 0) - (a.last_delivery_pct || 0) },
-  { id: "institutional", category: "Delivery", label: "Institutional Accumulation",
-    filter: r => r.last_delivery_pct != null && r.avg_delivery_pct_20 != null &&
-                 r.last_delivery_pct >= r.avg_delivery_pct_20 &&
-                 (r.delivery_volume_ratio || 0) >= 1.5 &&
-                 r.last_delivery_pct >= 50,
-    defaultSort: (a, b) => (b.delivery_volume_ratio || 0) - (a.delivery_volume_ratio || 0) },
-  { id: "del_plus_vol", category: "Delivery", label: "Delivery + Volume Surge",
-    filter: r => r.volume_surge_flag && (r.last_delivery_pct || 0) >= 50,
-    defaultSort: (a, b) => (b.last_delivery_pct || 0) - (a.last_delivery_pct || 0) },
-  { id: "low_delivery", category: "Delivery", label: "Low Delivery % (≤ 20%)",
-    filter: r => r.last_delivery_pct != null && r.last_delivery_pct <= 20,
-    defaultSort: (a, b) => (a.last_delivery_pct || 0) - (b.last_delivery_pct || 0) },
+const trendLabel = (r) => {
+  if (r.golden_cross) return 'Golden Cross';
+  if (r.above_sma200) return 'Above 200';
+  if (r.above_sma50) return 'Above 50';
+  return '—';
+};
 
-  // ---- Trend ---------------------------------------------------
-  { id: "golden_cross", category: "Trend", label: "Golden Cross",
-    filter: r => r.golden_cross,
-    defaultSort: (a, b) => (b.pct_change || 0) - (a.pct_change || 0) },
-  { id: "above_200", category: "Trend", label: "Above SMA200",
-    filter: r => r.above_sma200,
-    defaultSort: (a, b) => (b.pct_off_high ?? -999) - (a.pct_off_high ?? -999) },
-  { id: "uptrend", category: "Trend", label: "Healthy Uptrend (RSI 50–70)",
-    filter: r => r.above_sma50 && r.above_sma200 &&
-                 r.rsi14 != null && r.rsi14 >= 50 && r.rsi14 <= 70,
-    defaultSort: (a, b) => (b.rsi14 || 0) - (a.rsi14 || 0) },
-  { id: "pullback", category: "Trend", label: "Pullback to SMA50",
-    filter: r => r.above_sma200 && r.sma50 != null && r.last_close < r.sma50 &&
-                 r.rsi14 != null && r.rsi14 >= 35 && r.rsi14 <= 50,
-    defaultSort: (a, b) => (a.rsi14 ?? 999) - (b.rsi14 ?? 999) },
-  { id: "near_low", category: "Trend", label: "Near 52W Low (≤ 3% above)",
-    filter: r => r.pct_off_low != null && r.pct_off_low <= 3,
-    defaultSort: (a, b) => (a.pct_off_low ?? 999) - (b.pct_off_low ?? 999) },
+const trendWeight = (r) => {
+  let w = 0;
+  if (r.above_sma50) w += 1;
+  if (r.above_sma200) w += 1;
+  if (r.golden_cross) w += 1;
+  return w;
+};
 
-  // ---- Volatility ----------------------------------------------
-  { id: "vcp", category: "Volatility", label: "VCP Setups",
-    filter: r => r.vcp_flag,
-    defaultSort: (a, b) => (b.vcp_score || 0) - (a.vcp_score || 0) },
-  { id: "low_vol", category: "Volatility", label: "Low Volatility (ATR% ≤ 2)",
-    filter: r => r.natr_pct != null && r.natr_pct <= 2,
-    defaultSort: (a, b) => (a.natr_pct ?? 999) - (b.natr_pct ?? 999) },
-  { id: "high_vol", category: "Volatility", label: "High Volatility (ATR% ≥ 5)",
-    filter: r => r.natr_pct != null && r.natr_pct >= 5,
-    defaultSort: (a, b) => (b.natr_pct || 0) - (a.natr_pct || 0) },
+/* ============================================================
+   Global state
+   ============================================================ */
+let ALL_ROWS = [];
+let SCREENER_VIEW = [];
+let SCREENER_SORT = { key: 'pct_change', dir: -1 };
+let SELECTED_SYMBOL = null;
 
-  // ---- Reversal ------------------------------------------------
-  { id: "oversold", category: "Reversal", label: "Oversold (RSI < 30)",
-    filter: r => r.rsi14 != null && r.rsi14 < 30,
-    defaultSort: (a, b) => (a.rsi14 ?? 999) - (b.rsi14 ?? 999) },
-  { id: "overbought", category: "Reversal", label: "Overbought (RSI > 70)",
-    filter: r => r.rsi14 != null && r.rsi14 > 70,
-    defaultSort: (a, b) => (b.rsi14 || 0) - (a.rsi14 || 0) },
-  { id: "macd_reversal", category: "Reversal", label: "MACD Reversal (Bull + RSI < 40)",
-    filter: r => r.macd_cross === "bull" && r.rsi14 != null && r.rsi14 < 40,
-    defaultSort: (a, b) => (a.rsi14 ?? 999) - (b.rsi14 ?? 999) },
-
-  // ---- Combined ------------------------------------------------
-  { id: "high_conviction", category: "Combined", label: "High Conviction (Del ≥ 60% + ratio ≥ 1.5)",
-    filter: r => (r.last_delivery_pct || 0) >= 60 && (r.delivery_volume_ratio || 0) >= 1.5,
-    defaultSort: (a, b) => (b.last_delivery_pct || 0) - (a.last_delivery_pct || 0) },
-  { id: "perfect_storm", category: "Combined", label: "Perfect Storm (Vol + Del + Breakout)",
-    filter: r => r.volume_surge_flag && r.delivery_breakout_flag && r.breakout_flag,
-    defaultSort: (a, b) => (b.pct_change || 0) - (a.pct_change || 0) },
-  { id: "momentum_ignition", category: "Combined", label: "Momentum Ignition (Vol + Breakout + >2%)",
-    filter: r => r.volume_surge_flag && r.breakout_flag && (r.pct_change || 0) > 2,
-    defaultSort: (a, b) => (b.pct_change || 0) - (a.pct_change || 0) },
-  { id: "complete_setup", category: "Combined", label: "Complete Setup (VCP + Trend + Volume)",
-    filter: r => r.vcp_flag && r.above_sma50 && r.above_sma200 && (r.volume_ratio || 0) >= 1.5,
-    defaultSort: (a, b) => (b.vcp_score || 0) - (a.vcp_score || 0) },
-];
-
-const SCREEN_BY_ID = Object.fromEntries(SCREENS.map(s => [s.id, s]));
-const DEFAULT_SCREEN_ID = "all";
-let currentScreen = SCREEN_BY_ID[DEFAULT_SCREEN_ID];
-
+/* ============================================================
+   Screener column config
+   ============================================================ */
 const COLUMNS = [
-  { key: "symbol", label: "Symbol", type: "text" },
-  { key: "exch", label: "Exch", type: "text" },
-  { key: "last_close", label: "LTP", type: "num" },
-  { key: "pct_change", label: "% Chg", type: "pct" },
-  { key: "volume_ratio", label: "Vol x", type: "ratio" },
-  { key: "last_delivery_pct", label: "Del %", type: "num1" },
-  { key: "delivery_volume_ratio", label: "Del Vol x", type: "ratio" },
-  { key: "rsi14", label: "RSI14", type: "num1" },
-  { key: "natr_pct", label: "ATR%", type: "num1" },
-  { key: "macd_cross", label: "MACD", type: "cross" },
-  { key: "trend", label: "Trend", type: "trend" },
-  { key: "vcp_score", label: "VCP", type: "num1" },
-  { key: "consecutive_up_days", label: "Streak", type: "streak" },
-  { key: "pct_off_high", label: "Off 52w Hi", type: "pct" },
+  { key: 'symbol', label: 'Symbol', align: 'left', default: true,
+    fmt: r => `<strong>${r.symbol ?? ''}</strong>`,
+    sortVal: r => r.symbol ?? '' },
+  { key: 'exch', label: 'Exch', align: 'left', default: false,
+    fmt: r => r.exch ?? '—',
+    sortVal: r => r.exch ?? '' },
+  { key: 'last_close', label: 'LTP', align: 'right', default: true,
+    fmt: r => fmt(r.last_close),
+    sortVal: r => r.last_close ?? -Infinity },
+  { key: 'pct_change', label: '% Chg', align: 'right', default: true,
+    fmt: r => `<span class="${(r.pct_change ?? 0) >= 0 ? 'up' : 'down'}">${fmt(r.pct_change)}%</span>`,
+    sortVal: r => r.pct_change ?? -Infinity },
+  { key: 'volume_ratio', label: 'Vol ×', align: 'right', default: true,
+    fmt: r => fmt(r.volume_ratio) + '×',
+    sortVal: r => r.volume_ratio ?? -Infinity },
+  { key: 'delivery_pct', label: 'Del %', align: 'right', default: true,
+    fmt: r => fmt(r.delivery_pct) + '%',
+    sortVal: r => r.delivery_pct ?? -Infinity },
+  { key: 'delivery_volume_ratio', label: 'Del Vol ×', align: 'right', default: false,
+    fmt: r => fmt(r.delivery_volume_ratio) + '×',
+    sortVal: r => r.delivery_volume_ratio ?? -Infinity },
+  { key: 'rsi14', label: 'RSI', align: 'right', default: true,
+    fmt: r => fmt(r.rsi14, 1),
+    sortVal: r => r.rsi14 ?? -Infinity },
+  { key: 'vcp_score', label: 'VCP', align: 'right', default: true,
+    fmt: r => fmt(r.vcp_score, 1),
+    sortVal: r => r.vcp_score ?? -Infinity },
+  { key: 'natr_pct', label: 'ATR%', align: 'right', default: false,
+    fmt: r => fmt(r.natr_pct, 1),
+    sortVal: r => r.natr_pct ?? -Infinity },
+  { key: 'macd_cross', label: 'MACD', align: 'right', default: false,
+    fmt: r => (r.macd_cross ? '✓' : '—'),
+    sortVal: r => (r.macd_cross ? 1 : 0) },
+  { key: 'consecutive_up_days', label: 'Streak', align: 'right', default: false,
+    fmt: r => r.consecutive_up_days ?? '—',
+    sortVal: r => r.consecutive_up_days ?? -Infinity },
+  { key: 'pct_off_high', label: 'Off 52w Hi', align: 'right', default: false,
+    fmt: r => fmt(r.pct_off_high, 1) + '%',
+    sortVal: r => r.pct_off_high ?? -Infinity },
+  { key: 'trend', label: 'Trend', align: 'left', default: true,
+    fmt: r => trendLabel(r),
+    sortVal: r => trendWeight(r) },
 ];
 
-let allRows = [];
-let visibleLimit = 100;
-
-// --- Hoisted here so applyTheme() (called by initTheme below) can see
-//     activeChart without hitting a Temporal Dead Zone ReferenceError.
-let currentDetailData = null;
-let activeChart = null;
-let currentDtab = "chart";
-
-const detailCache = new Map();
-let chartsLoadPromise = null;
-function ensureChartsLoaded() {
-  if (window.LightweightCharts) return Promise.resolve();
-  if (!chartsLoadPromise) chartsLoadPromise = new Promise((resolve, reject) => {
-    const s = document.createElement("script");
-    s.src = "https://cdn.jsdelivr.net/npm/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js";
-    s.onload = resolve; s.onerror = () => reject(new Error("Chart library failed to load"));
-    document.head.appendChild(s);
-  });
-  return chartsLoadPromise;
-}
-
-let sortState = { key: null, dir: 1 };
-let activeExch = new Set();
-let activeFlags = new Set();
-let activeMacd = new Set();
-
-// ==================================================================
-// LOAD
-// ==================================================================
-async function loadData() {
-  try {
-    const res = await fetch("data/index.json", { cache: "no-cache" });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const json = await res.json();
-    allRows = json.rows || [];
-    document.getElementById("meta").textContent =
-      `${json.count} symbols · generated ${new Date(json.generated_at).toLocaleString()}`;
-    document.getElementById("loading").style.display = "none";
-    document.getElementById("tableWrap").style.display = "block";
-    buildExchToggles();
-    buildScreenerSelect();
-    buildHead();
-    renderPulse();
-    render();
-
-    const warm = () => ensureChartsLoaded().catch(() => {});
-    if ("requestIdleCallback" in window) requestIdleCallback(warm, { timeout: 2000 });
-    else setTimeout(warm, 1500);
-  } catch (e) {
-    document.getElementById("loading").textContent =
-      "Couldn't load data/index.json — run the pipeline first, then serve this folder over http.";
-  }
-}
-
-function buildExchToggles() {
-  const exchs = [...new Set(allRows.map(r => r.exch).filter(Boolean))].sort();
-  const wrap = document.getElementById("exchToggles");
-  wrap.innerHTML = "";
-  exchs.forEach(ex => {
-    const chip = document.createElement("div");
-    chip.className = "toggle-chip";
-    chip.textContent = ex;
-    chip.onclick = () => {
-      if (activeExch.has(ex)) activeExch.delete(ex); else activeExch.add(ex);
-      chip.classList.toggle("active");
-      scheduleRender();
-    };
-    wrap.appendChild(chip);
-  });
-}
-
-// Build the categorized screener <select> with counts per screen.
-// Default ("all") is selected on load.
-function buildScreenerSelect() {
-  const select = document.getElementById("screenerSelect");
-  const byCat = {};
-  SCREENS.forEach(s => {
-    if (!byCat[s.category]) byCat[s.category] = [];
-    byCat[s.category].push(s);
-  });
-  select.innerHTML = "";
-  Object.entries(byCat).forEach(([cat, screens]) => {
-    const og = document.createElement("optgroup");
-    og.label = cat;
-    screens.forEach(s => {
-      const count = allRows.filter(s.filter).length;
-      const opt = document.createElement("option");
-      opt.value = s.id;
-      opt.textContent = `${s.label} — ${count}`;
-      og.appendChild(opt);
-    });
-    select.appendChild(og);
-  });
-  select.value = currentScreen.id;
-}
-
-document.getElementById("screenerSelect").onchange = (e) => {
-  currentScreen = SCREEN_BY_ID[e.target.value] || SCREEN_BY_ID[DEFAULT_SCREEN_ID];
-  visibleLimit = 100;
-  sortState = { key: null, dir: 1 };
-  // Reset explicit sort so the new screen's default sort actually applies.
-  const sortSel = document.getElementById("sortSelect");
-  if (sortSel) sortSel.value = "";
-  render();
-};
-
-function buildHead() {
-  const headRow = document.getElementById("headRow");
-  headRow.innerHTML = "";
-  COLUMNS.forEach(col => {
-    const th = document.createElement("th");
-    th.textContent = col.label;
-    if (col.type !== "trend" && col.type !== "streak") {
-      th.onclick = () => {
-        if (sortState.key === col.key) sortState.dir *= -1;
-        else sortState = { key: col.key, dir: -1 };
-        render();
-      };
-    }
-    headRow.appendChild(th);
-  });
-}
-
-document.querySelectorAll(".filter-group .toggle-chip[data-flag]").forEach(chip => {
-  chip.onclick = () => {
-    const flag = chip.dataset.flag;
-    if (activeFlags.has(flag)) activeFlags.delete(flag); else activeFlags.add(flag);
-    chip.classList.toggle("active");
-    scheduleRender();
+/* ============================================================
+   Filtering (Screener)
+   ============================================================ */
+function readFilters() {
+  const val = id => document.getElementById(id).value.trim();
+  const num = id => {
+    const v = val(id);
+    return v === '' ? null : Number(v);
   };
-});
-document.querySelectorAll(".filter-group .toggle-chip[data-macd]").forEach(chip => {
-  chip.onclick = () => {
-    const m = chip.dataset.macd;
-    if (activeMacd.has(m)) activeMacd.delete(m); else activeMacd.add(m);
-    chip.classList.toggle("active");
-    scheduleRender();
+  const yesNo = id => {
+    const v = val(id);
+    return v === '' ? null : v === 'yes';
   };
-});
-
-let renderTimer = null;
-function scheduleRender() {
-  clearTimeout(renderTimer);
-  renderTimer = setTimeout(render, 60);
-}
-
-["fPriceMin","fPriceMax","fPctMin","fPctMax","fVolRatio","fDelRatio","fDelPct","fRsiMin","fRsiMax","fVcp"]
-  .forEach(id => document.getElementById(id).addEventListener("input", scheduleRender));
-
-document.getElementById("resetFilters").onclick = () => {
-  ["fPriceMin","fPriceMax","fPctMin","fPctMax","fVolRatio","fDelRatio","fDelPct","fRsiMin","fRsiMax","fVcp"]
-    .forEach(id => document.getElementById(id).value = "");
-  activeExch.clear(); activeFlags.clear(); activeMacd.clear();
-  document.querySelectorAll(".toggle-chip").forEach(c => c.classList.remove("active"));
-  document.getElementById("search").value = "";
-  render();
-};
-
-// ==================================================================
-// FORMATTERS
-// ==================================================================
-function fmtPct(v) {
-  if (v === null || v === undefined) return "—";
-  const cls = v > 0 ? "pos" : (v < 0 ? "neg" : "");
-  const sign = v > 0 ? "+" : "";
-  return `<span class="${cls}">${sign}${v.toFixed(2)}%</span>`;
-}
-function fmtRatio(v) {
-  if (v === null || v === undefined) return "—";
-  const cls = v >= 2 ? "badge green" : (v >= 1.5 ? "badge amber" : "");
-  return cls ? `<span class="${cls}">${v.toFixed(2)}x</span>` : `${v.toFixed(2)}x`;
-}
-function fmtCross(v) {
-  if (v === "bull") return `<span class="badge green">▲ BULL</span>`;
-  if (v === "bear") return `<span class="badge red">▼ BEAR</span>`;
-  return "—";
-}
-function fmtTrend(r) {
-  let badges = "";
-  if (r.golden_cross) badges += `<span class="badge amber" title="Golden Cross">GC</span> `;
-  if (r.above_sma200) badges += `<span class="badge green" title="Above SMA200">200</span> `;
-  else if (r.above_sma50) badges += `<span class="badge blue" title="Above SMA50">50</span> `;
-  if (r.breakout_flag) badges += `<span class="badge red" title="20D Breakout">BO</span>`;
-  return badges || "—";
-}
-function fmtStreak(v) {
-  if (!v) return "—";
-  if (v >= 4) return `<span title="${v} consecutive up-days">🔥 ${v}d</span>`;
-  return `<span class="sub">${v}d</span>`;
-}
-
-// ==================================================================
-// FILTER + SORT
-// ==================================================================
-function readFilterValues() {
   return {
-    priceMin: parseFloat(document.getElementById("fPriceMin").value),
-    priceMax: parseFloat(document.getElementById("fPriceMax").value),
-    pctMin: parseFloat(document.getElementById("fPctMin").value),
-    pctMax: parseFloat(document.getElementById("fPctMax").value),
-    volRatio: parseFloat(document.getElementById("fVolRatio").value),
-    delRatio: parseFloat(document.getElementById("fDelRatio").value),
-    delPct: parseFloat(document.getElementById("fDelPct").value),
-    rsiMin: parseFloat(document.getElementById("fRsiMin").value),
-    rsiMax: parseFloat(document.getElementById("fRsiMax").value),
-    vcpMin: parseFloat(document.getElementById("fVcp").value),
+    search: val('fSearch').toUpperCase(),
+    exch: val('fExch'),
+    pctMin: num('fPctMin'),
+    volMin: num('fVolMin'),
+    delPctMin: num('fDelPctMin'),
+    rsiMin: num('fRsiMin'),
+    rsiMax: num('fRsiMax'),
+    vcpMin: num('fVcpMin'),
+    trend: val('fTrend'),
+    priceMin: num('fPriceMin'),
+    priceMax: num('fPriceMax'),
+    delVolMin: num('fDelVolMin'),
+    atrMax: num('fAtrMax'),
+    macd: yesNo('fMacd'),
+    breakout: yesNo('fBreakout'),
+    vcpFlag: yesNo('fVcpFlag'),
+    volSurge: yesNo('fVolSurge'),
+    delBreakout: yesNo('fDelBreakout'),
   };
 }
 
-function passesFilters(r, f) {
-  if (activeExch.size && !activeExch.has(r.exch)) return false;
-  if (!isNaN(f.priceMin) && r.last_close < f.priceMin) return false;
-  if (!isNaN(f.priceMax) && r.last_close > f.priceMax) return false;
-  if (!isNaN(f.pctMin) && r.pct_change < f.pctMin) return false;
-  if (!isNaN(f.pctMax) && r.pct_change > f.pctMax) return false;
-  if (!isNaN(f.volRatio) && (r.volume_ratio ?? -Infinity) < f.volRatio) return false;
-  if (!isNaN(f.delRatio) && (r.delivery_volume_ratio ?? -Infinity) < f.delRatio) return false;
-  if (!isNaN(f.delPct) && (r.last_delivery_pct ?? -Infinity) < f.delPct) return false;
-  if (!isNaN(f.rsiMin) && (r.rsi14 ?? -Infinity) < f.rsiMin) return false;
-  if (!isNaN(f.rsiMax) && (r.rsi14 ?? Infinity) > f.rsiMax) return false;
-  if (!isNaN(f.vcpMin) && (r.vcp_score ?? -Infinity) < f.vcpMin) return false;
-  for (const flag of activeFlags) if (!r[flag]) return false;
-  if (activeMacd.size && !activeMacd.has(r.macd_cross)) return false;
-  return true;
-}
-
-function applySort(rows) {
-  const { key, dir } = sortState;
-  if (!key) {
-    const arr = rows.slice();
-    arr.sort(currentScreen.defaultSort);
-    return arr;
-  }
-  const arr = rows.slice();
-  arr.sort((a, b) => {
-    let av = a[key], bv = b[key];
-    if (av === null || av === undefined) av = -Infinity;
-    if (bv === null || bv === undefined) bv = -Infinity;
-    if (typeof av === "string") return av.localeCompare(bv) * dir;
-    return (av - bv) * dir;
+function applyFilters(rows, f) {
+  return rows.filter(r => {
+    if (f.search && !(r.symbol ?? '').toUpperCase().includes(f.search)) return false;
+    if (f.exch && (r.exch ?? '') !== f.exch) return false;
+    if (f.pctMin !== null && (r.pct_change ?? -Infinity) < f.pctMin) return false;
+    if (f.volMin !== null && (r.volume_ratio ?? -Infinity) < f.volMin) return false;
+    if (f.delPctMin !== null && (r.delivery_pct ?? -Infinity) < f.delPctMin) return false;
+    if (f.rsiMin !== null && (r.rsi14 ?? -Infinity) < f.rsiMin) return false;
+    if (f.rsiMax !== null && (r.rsi14 ?? Infinity) > f.rsiMax) return false;
+    if (f.vcpMin !== null && (r.vcp_score ?? -Infinity) < f.vcpMin) return false;
+    if (f.trend === 'above50' && !r.above_sma50) return false;
+    if (f.trend === 'above200' && !r.above_sma200) return false;
+    if (f.trend === 'golden' && !r.golden_cross) return false;
+    if (f.priceMin !== null && (r.last_close ?? -Infinity) < f.priceMin) return false;
+    if (f.priceMax !== null && (r.last_close ?? Infinity) > f.priceMax) return false;
+    if (f.delVolMin !== null && (r.delivery_volume_ratio ?? -Infinity) < f.delVolMin) return false;
+    if (f.atrMax !== null && (r.natr_pct ?? Infinity) > f.atrMax) return false;
+    if (f.macd !== null && Boolean(r.macd_cross) !== f.macd) return false;
+    if (f.breakout !== null && Boolean(r.breakout_flag) !== f.breakout) return false;
+    if (f.vcpFlag !== null && Boolean(r.vcp_flag) !== f.vcpFlag) return false;
+    if (f.volSurge !== null && Boolean(r.volume_surge_flag) !== f.volSurge) return false;
+    if (f.delBreakout !== null && Boolean(r.delivery_breakout_flag) !== f.delBreakout) return false;
+    return true;
   });
-  return arr;
 }
 
-// ==================================================================
-// PULSE CARDS
-// ==================================================================
-function renderPulse() {
-  const advancers = allRows.filter(r => r.pct_change > 0).length;
-  const decliners = allRows.filter(r => r.pct_change < 0).length;
-  const avgVolRatio = allRows.reduce((s, r) => s + (r.volume_ratio || 0), 0) / (allRows.length || 1);
-  const vcpCount = allRows.filter(r => r.vcp_flag).length;
-  const highConviction = allRows.filter(r => r.last_delivery_pct >= 60 && r.delivery_volume_ratio >= 1.5).length;
-
-  const cards = [
-    { label: "Universe", value: allRows.length, sub: "top by traded value" },
-    { label: "Advancers / Decliners", value: `${advancers} / ${decliners}`, sub: `${((advancers/(allRows.length||1))*100).toFixed(0)}% green today` },
-    { label: "Avg Volume Ratio", value: avgVolRatio.toFixed(2) + "x", sub: "vs 20d average" },
-    { label: "VCP Setups", value: vcpCount, sub: "score ≥ 65" },
-    { label: "High Conviction", value: highConviction, sub: "delivery-led moves" },
-  ];
-  document.getElementById("pulseRow").innerHTML = cards.map(c => `
-    <div class="pulse-card">
-      <div class="label">${c.label}</div>
-      <div class="value">${c.value}</div>
-      <div class="sub">${c.sub}</div>
-    </div>
-  `).join("");
+/* ============================================================
+   Screener rendering
+   ============================================================ */
+function activeColumns() {
+  const showAll = document.getElementById('showAllCols').checked;
+  return COLUMNS.filter(c => showAll || c.default);
 }
 
-// ==================================================================
-// RENDER TABLE
-// ==================================================================
-function render() {
-  const search = document.getElementById("search").value.trim().toUpperCase();
-  const sortSelect = document.getElementById("sortSelect").value;
-
-  if (sortSelect) {
-    const [k, d] = sortSelect.split(/_(asc|desc)$/).filter(Boolean);
-    sortState = { key: k, dir: d === "asc" ? 1 : -1 };
-  }
-
-  const f = readFilterValues();
-  let rows = allRows.filter(currentScreen.filter).filter(r => passesFilters(r, f));
-  if (search) rows = rows.filter(r =>
-    r.symbol.toUpperCase().includes(search) ||
-    (r.custom_symbol || "").toUpperCase().includes(search));
-  rows = applySort(rows);
-
-  document.querySelectorAll("#headRow th").forEach((th, i) => {
-    th.classList.toggle("sorted", COLUMNS[i].key === sortState.key);
-    th.innerHTML = COLUMNS[i].label + (COLUMNS[i].key === sortState.key
-      ? `<span class="arrow">${sortState.dir === 1 ? "▲" : "▼"}</span>` : "");
+function renderScreenerHead() {
+  const cols = activeColumns();
+  const thead = document.getElementById('screenerHead');
+  thead.innerHTML = '';
+  const tr = document.createElement('tr');
+  cols.forEach(c => {
+    const th = document.createElement('th');
+    th.className = c.align === 'left' ? 'left' : '';
+    th.textContent = c.label;
+    if (SCREENER_SORT.key === c.key) {
+      const arrow = document.createElement('span');
+      arrow.className = 'arrow';
+      arrow.textContent = SCREENER_SORT.dir === 1 ? '▲' : '▼';
+      th.appendChild(arrow);
+    }
+    th.onclick = () => {
+      if (SCREENER_SORT.key === c.key) {
+        SCREENER_SORT.dir *= -1;
+      } else {
+        SCREENER_SORT.key = c.key;
+        SCREENER_SORT.dir = -1;
+      }
+      renderScreener();
+    };
+    tr.appendChild(th);
   });
+  thead.appendChild(tr);
+}
 
-  const tbody = document.getElementById("tbody");
-  const emptyState = document.getElementById("emptyState");
-  const tableWrap = document.getElementById("tableWrap");
+function renderScreener() {
+  const f = readFilters();
+  let rows = applyFilters(ALL_ROWS, f);
+
+  const sortCol = COLUMNS.find(c => c.key === SCREENER_SORT.key);
+  if (sortCol) {
+    const dir = SCREENER_SORT.dir;
+    rows = rows.slice().sort((a, b) => {
+      const va = sortCol.sortVal(a);
+      const vb = sortCol.sortVal(b);
+      if (va < vb) return -1 * dir;
+      if (va > vb) return 1 * dir;
+      return 0;
+    });
+  }
+  SCREENER_VIEW = rows;
+
+  renderScreenerHead();
+
+  const tbody = document.getElementById('screenerBody');
+  tbody.innerHTML = '';
 
   if (rows.length === 0) {
-    tbody.innerHTML = "";
-    emptyState.style.display = "block";
-    tableWrap.style.display = "none";
-  } else {
-    emptyState.style.display = "none";
-    tableWrap.style.display = "block";
-    tbody.innerHTML = rows.slice(0, visibleLimit).map(r => `
-      <tr data-symbol="${r.symbol}">
-        <td><span class="sym">${r.symbol}</span><div class="sub">${(r.custom_symbol||"").slice(0,28)}</div></td>
-        <td>${r.exch || "—"}</td>
-        <td>${r.last_close != null ? r.last_close.toFixed(2) : "—"}</td>
-        <td>${fmtPct(r.pct_change)}</td>
-        <td>${fmtRatio(r.volume_ratio)}</td>
-        <td>${r.last_delivery_pct != null ? r.last_delivery_pct.toFixed(1) : "—"}</td>
-        <td>${fmtRatio(r.delivery_volume_ratio)}</td>
-        <td>${r.rsi14 != null ? r.rsi14.toFixed(1) : "—"}</td>
-        <td>${r.natr_pct != null ? r.natr_pct.toFixed(1) : "—"}</td>
-        <td>${fmtCross(r.macd_cross)}</td>
-        <td>${fmtTrend(r)}</td>
-        <td>${r.vcp_score != null ? r.vcp_score.toFixed(1) : "—"}</td>
-        <td>${fmtStreak(r.consecutive_up_days)}</td>
-        <td>${fmtPct(r.pct_off_high)}</td>
-      </tr>
-    `).join("");
-    document.getElementById("loadMore").style.display = rows.length > visibleLimit ? "inline-block" : "none";
+    const tr = document.createElement('tr');
+    const td = document.createElement('td');
+    td.colSpan = activeColumns().length;
+    td.className = 'empty';
+    td.textContent = 'No stocks match the current filters.';
+    tr.appendChild(td);
+    tbody.appendChild(tr);
+    document.getElementById('resultCount').textContent = '0 results';
+    return;
   }
 
-  document.getElementById("footer").textContent =
-    `Showing ${Math.min(rows.length, visibleLimit)} of ${rows.length} matching symbols` +
-    ` · screen: ${currentScreen.label}`;
-}
-
-document.getElementById("tbody").addEventListener("click", (e) => {
-  const tr = e.target.closest("tr[data-symbol]");
-  if (tr) openDetail(tr.dataset.symbol);
-});
-
-let hoverTimer = null;
-document.getElementById("tbody").addEventListener("mouseover", (e) => {
-  const tr = e.target.closest("tr[data-symbol]");
-  if (!tr) return;
-  const sym = tr.dataset.symbol;
-  if (detailCache.has(sym)) return;
-  clearTimeout(hoverTimer);
-  hoverTimer = setTimeout(() => {
-    fetch(`data/symbols/${encodeURIComponent(sym)}.json`)
-      .then(r => r.ok ? r.json() : null)
-      .then(data => { if (data) detailCache.set(sym, data); })
-      .catch(() => {});
-  }, 150);
-});
-
-document.getElementById("loadMore").addEventListener("click", () => { visibleLimit += 100; render(); });
-let searchTimer = null;
-document.getElementById("search").addEventListener("input", () => {
-  clearTimeout(searchTimer); visibleLimit = 100; searchTimer = setTimeout(render, 120);
-});
-document.getElementById("sortSelect").addEventListener("change", () => { visibleLimit = 100; render(); });
-
-// ==================================================================
-// THEME TOGGLE
-// ==================================================================
-function applyTheme(theme) {
-  document.body.setAttribute("data-theme", theme);
-  document.getElementById("themeIcon").textContent = theme === "dark" ? "☀️" : "🌙";
-  document.getElementById("themeLabel").textContent = theme === "dark" ? "Light" : "Dark";
-  try { localStorage.setItem("screener-theme", theme); } catch (e) {}
-  if (activeChart) rebuildChartsForTheme();
-}
-document.getElementById("themeToggle").onclick = () => {
-  const current = document.body.getAttribute("data-theme");
-  applyTheme(current === "dark" ? "light" : "dark");
-};
-(function initTheme() {
-  let saved = null;
-  try { saved = localStorage.getItem("screener-theme"); } catch (e) {}
-  if (!saved) saved = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
-  applyTheme(saved);
-})();
-
-// ==================================================================
-// CLIENT-SIDE INDICATOR MATH (for detail chart overlays)
-// ==================================================================
-function sma(arr, period) {
-  const out = new Array(arr.length).fill(null);
-  let sum = 0;
-  for (let i = 0; i < arr.length; i++) {
-    sum += arr[i];
-    if (i >= period) sum -= arr[i - period];
-    if (i >= period - 1) out[i] = sum / period;
-  }
-  return out;
-}
-function ema(arr, period) {
-  const out = new Array(arr.length).fill(null);
-  const k = 2 / (period + 1);
-  let prev = arr[0];
-  out[0] = prev;
-  for (let i = 1; i < arr.length; i++) {
-    prev = arr[i] * k + prev * (1 - k);
-    out[i] = prev;
-  }
-  return out;
-}
-function rsiCalc(closes, period = 14) {
-  const out = new Array(closes.length).fill(null);
-  if (closes.length < period + 1) return out;
-  let gain = 0, loss = 0;
-  for (let i = 1; i <= period; i++) {
-    const d = closes[i] - closes[i - 1];
-    if (d > 0) gain += d; else loss -= d;
-  }
-  gain /= period; loss /= period;
-  out[period] = loss === 0 ? 100 : 100 - 100 / (1 + gain / loss);
-  for (let i = period + 1; i < closes.length; i++) {
-    const d = closes[i] - closes[i - 1];
-    const g = d > 0 ? d : 0, l = d < 0 ? -d : 0;
-    gain = (gain * (period - 1) + g) / period;
-    loss = (loss * (period - 1) + l) / period;
-    out[i] = loss === 0 ? 100 : 100 - 100 / (1 + gain / loss);
-  }
-  return out;
-}
-function macdCalc(closes) {
-  const e12 = ema(closes, 12), e26 = ema(closes, 26);
-  const macdLine = closes.map((_, i) => e12[i] - e26[i]);
-  const signal = ema(macdLine, 9);
-  const hist = macdLine.map((v, i) => v - signal[i]);
-  return { macdLine, signal, hist };
-}
-
-// ==================================================================
-// DETAIL OVERLAY
-// ==================================================================
-const overlay = document.getElementById("detailOverlay");
-const detailBody = document.getElementById("detailBody");
-
-document.getElementById("detailClose").onclick = () => { overlay.hidden = true; teardownCharts(); };
-overlay.addEventListener("click", (e) => { if (e.target === overlay) { overlay.hidden = true; teardownCharts(); } });
-document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !overlay.hidden) { overlay.hidden = true; teardownCharts(); } });
-
-document.querySelectorAll(".dtab").forEach(tab => {
-  tab.onclick = () => {
-    document.querySelectorAll(".dtab").forEach(t => t.classList.remove("active"));
-    tab.classList.add("active");
-    currentDtab = tab.dataset.dtab;
-    renderDetailBody();
-  };
-});
-
-async function openDetail(symbol) {
-  overlay.hidden = false;
-  currentDtab = "chart";
-  document.querySelectorAll(".dtab").forEach(t => t.classList.remove("active"));
-  document.querySelector('.dtab[data-dtab="chart"]').classList.add("active");
-  document.getElementById("detailSymbol").innerHTML = `${symbol} <span class="name"></span>`;
-  document.getElementById("detailPrice").textContent = "";
-  document.getElementById("detailBadges").innerHTML = "";
-  detailBody.innerHTML = `<div style="text-align:center; color:var(--text-dim); padding:60px;">Loading ${symbol} data…</div>`;
-
-  const rowMeta = allRows.find(r => r.symbol === symbol);
-  try {
-    let raw = detailCache.get(symbol);
-    if (!raw) {
-      const res = await fetch(`data/symbols/${encodeURIComponent(symbol)}.json`);
-      if (!res.ok) throw new Error("not found");
-      raw = await res.json();
-      detailCache.set(symbol, raw);
-    }
-    await ensureChartsLoaded();
-    currentDetailData = { raw, meta: rowMeta };
-    renderDetailHead();
-    renderDetailBody();
-  } catch (e) {
-    detailBody.innerHTML = `<div style="text-align:center; color:var(--red); padding:60px;">Couldn't load data for ${symbol}.</div>`;
-  }
-}
-
-function renderDetailHead() {
-  const { raw, meta } = currentDetailData;
-  document.getElementById("detailSymbol").innerHTML =
-    `${raw.symbol} <span class="name">${(meta?.custom_symbol || "")}</span>`;
-  if (meta) {
-    const cls = meta.pct_change > 0 ? "pos" : (meta.pct_change < 0 ? "neg" : "");
-    const sign = meta.pct_change > 0 ? "+" : "";
-    document.getElementById("detailPrice").innerHTML =
-      `₹${meta.last_close?.toFixed(2)} <span class="${cls}">${sign}${meta.pct_change?.toFixed(2)}%</span> · ${meta.exch}`;
-    let badges = "";
-    if (meta.vcp_flag) badges += `<span class="badge amber">VCP ${meta.vcp_score}</span> `;
-    if (meta.volume_surge_flag) badges += `<span class="badge blue">VOL SURGE</span> `;
-    if (meta.delivery_breakout_flag) badges += `<span class="badge green">DEL BREAKOUT</span> `;
-    if (meta.golden_cross) badges += `<span class="badge amber">GOLDEN CROSS</span>`;
-    document.getElementById("detailBadges").innerHTML = badges;
-  }
-}
-
-function teardownCharts() {
-  if (!activeChart) return;
-  Object.values(activeChart).forEach(c => { try { c.chart.remove(); } catch (e) {} });
-  activeChart = null;
-}
-
-function chartTheme() {
-  const dark = document.body.getAttribute("data-theme") === "dark";
-  return dark
-    ? { bg: "#201E18", text: "#9C9483", grid: "#2A271E", up: "#6FCB92", down: "#E58267" }
-    : { bg: "#FFFEFC", text: "#7A7466", grid: "#EFEAE0", up: "#2F7A4F", down: "#B3452E" };
-}
-
-function rebuildChartsForTheme() {
-  if (currentDtab && currentDetailData) renderDetailBody();
-}
-
-function renderDetailBody() {
-  if (!currentDetailData) return;
-  teardownCharts();
-  if (currentDtab === "chart") renderChartTab();
-  else if (currentDtab === "technicals") renderTechnicalsTab();
-  else if (currentDtab === "delivery") renderDeliveryTab();
-}
-
-function renderChartTab() {
-  detailBody.innerHTML = `
-    <div class="chart-controls">
-      <span class="toggle-chip active" id="ovSma20">SMA20</span>
-      <span class="toggle-chip active" id="ovSma50">SMA50</span>
-      <span class="toggle-chip" id="ovSma200">SMA200</span>
-    </div>
-    <div id="chartMain"></div>
-    <div id="chartVol"></div>`;
-
-  const { raw } = currentDetailData;
-  const th = chartTheme();
-  const candles = raw.t.map((t, i) => ({
-    time: t, open: raw.o[i], high: raw.h[i], low: raw.l[i], close: raw.c[i],
-  }));
-  const volData = raw.t.map((t, i) => ({
-    time: t, value: raw.v[i], color: raw.c[i] >= raw.o[i] ? th.up + "88" : th.down + "88",
-  }));
-
-  const mainChart = LightweightCharts.createChart(document.getElementById("chartMain"), chartOpts(th));
-  const candleSeries = mainChart.addCandlestickSeries({
-    upColor: th.up, downColor: th.down, borderVisible: false, wickUpColor: th.up, wickDownColor: th.down,
+  const cols = activeColumns();
+  rows.forEach(r => {
+    const tr = document.createElement('tr');
+    if (SELECTED_SYMBOL === r.symbol) tr.classList.add('selected');
+    cols.forEach(c => {
+      const td = document.createElement('td');
+      td.className = c.align === 'left' ? 'left' : '';
+      td.innerHTML = c.fmt(r);
+      tr.appendChild(td);
+    });
+    tr.onclick = () => selectRow(r.symbol);
+    tbody.appendChild(tr);
   });
-  candleSeries.setData(candles);
 
-  const closes = raw.c;
-  const s20 = sma(closes, 20), s50 = sma(closes, 50), s200 = sma(closes, 200);
-  const lineSeries = {};
-  const addLine = (key, data, color) => {
-    lineSeries[key] = mainChart.addLineSeries({ color, lineWidth: 1.5 });
-    lineSeries[key].setData(raw.t.map((t, i) => data[i] != null ? { time: t, value: data[i] } : null).filter(Boolean));
+  document.getElementById('resultCount').textContent =
+    `${rows.length} of ${ALL_ROWS.length} symbols`;
+}
+
+function selectRow(symbol) {
+  SELECTED_SYMBOL = symbol;
+  const r = ALL_ROWS.find(x => x.symbol === symbol);
+  if (!r) return;
+  renderDetail(r);
+  // highlight row
+  document.querySelectorAll('#screenerBody tr').forEach(tr => {
+    tr.classList.remove('selected');
+  });
+  const idx = SCREENER_VIEW.findIndex(x => x.symbol === symbol);
+  if (idx >= 0) {
+    const tbody = document.getElementById('screenerBody');
+    if (tbody.children[idx]) tbody.children[idx].classList.add('selected');
+  }
+}
+
+function renderDetail(r) {
+  const panel = document.getElementById('detailPanel');
+  panel.classList.remove('hidden');
+
+  const fields = [
+    ['Symbol', r.symbol],
+    ['Custom', r.custom_symbol],
+    ['Exchange', r.exch],
+    ['Last close', fmt(r.last_close)],
+    ['% Change', fmt(r.pct_change) + '%'],
+    ['Volume ratio', fmt(r.volume_ratio) + '×'],
+    ['Delivery volume ×', fmt(r.delivery_volume_ratio) + '×'],
+    ['Delivery %', fmt(r.delivery_pct) + '%'],
+    ['RSI (14)', fmt(r.rsi14, 1)],
+    ['VCP score', fmt(r.vcp_score, 1)],
+    ['VCP flag', r.vcp_flag ? 'Yes' : 'No'],
+    ['Above SMA50', r.above_sma50 ? 'Yes' : 'No'],
+    ['Above SMA200', r.above_sma200 ? 'Yes' : 'No'],
+    ['Golden cross', r.golden_cross ? 'Yes' : 'No'],
+    ['Breakout flag', r.breakout_flag ? 'Yes' : 'No'],
+    ['Volume surge', r.volume_surge_flag ? 'Yes' : 'No'],
+    ['Delivery breakout', r.delivery_breakout_flag ? 'Yes' : 'No'],
+    ['MACD cross', r.macd_cross ? 'Yes' : 'No'],
+    ['Consecutive up days', r.consecutive_up_days ?? '—'],
+    ['ATR %', fmt(r.natr_pct, 1)],
+    ['% off 52w high', fmt(r.pct_off_high, 1) + '%'],
+    ['% off 52w low', fmt(r.pct_off_low, 1) + '%'],
+  ];
+
+  let html = `
+    <div class="detail-head">
+      <h3>${r.symbol ?? ''}</h3>
+      <span class="meta">${r.custom_symbol ?? ''}</span>
+      <button class="close" id="detailClose" aria-label="Close">×</button>
+    </div>`;
+  fields.forEach(([k, v]) => {
+    html += `<div class="kv"><div class="k">${k}</div><div class="v">${v ?? '—'}</div></div>`;
+  });
+  panel.innerHTML = html;
+
+  document.getElementById('detailClose').onclick = () => {
+    panel.classList.add('hidden');
+    SELECTED_SYMBOL = null;
+    document.querySelectorAll('#screenerBody tr').forEach(tr => tr.classList.remove('selected'));
   };
-  addLine("sma20", s20, "#3D6E8F");
-  addLine("sma50", s50, "#C2603F");
-  lineSeries.sma200 = mainChart.addLineSeries({ color: "#9C6B15", lineWidth: 1.5, visible: false });
-  lineSeries.sma200.setData(raw.t.map((t, i) => s200[i] != null ? { time: t, value: s200[i] } : null).filter(Boolean));
-
-  mainChart.timeScale().fitContent();
-
-  const volChart = LightweightCharts.createChart(document.getElementById("chartVol"), chartOpts(th, true));
-  const volSeries = volChart.addHistogramSeries({ priceFormat: { type: "volume" } });
-  volSeries.setData(volData);
-  volChart.timeScale().fitContent();
-
-  syncTimeScales([mainChart, volChart]);
-
-  document.getElementById("ovSma20").onclick = (e) => toggleLine(e.target, lineSeries.sma20);
-  document.getElementById("ovSma50").onclick = (e) => toggleLine(e.target, lineSeries.sma50);
-  document.getElementById("ovSma200").onclick = (e) => toggleLine(e.target, lineSeries.sma200);
-
-  activeChart = { main: { chart: mainChart }, vol: { chart: volChart } };
 }
 
-function toggleLine(el, series) {
-  const visible = !el.classList.contains("active");
-  el.classList.toggle("active", visible);
-  series.applyOptions({ visible });
+/* ============================================================
+   Shortlist scoring
+   ============================================================ */
+const WEIGHTS = {
+  vcp:      0.25,
+  volRatio: 0.15,
+  delRatio: 0.15,
+  rsi:      0.15,
+  trend:    0.15,
+  breakout: 0.10,
+  vcpFlag:  0.05,
+};
+
+function rsiScore(rsi) {
+  if (rsi == null) return 0;
+  if (rsi >= 55 && rsi <= 70) return 100;
+  if ((rsi >= 45 && rsi < 55) || (rsi > 70 && rsi <= 80)) return 70;
+  if ((rsi >= 35 && rsi < 45) || (rsi > 80 && rsi <= 85)) return 40;
+  return 20;
 }
 
-function chartOpts(th, small) {
+function trendScore(r) {
+  let s = 0;
+  if (r.above_sma50) s += 100 / 3;
+  if (r.above_sma200) s += 100 / 3;
+  if (r.golden_cross) s += 100 / 3;
+  return s;
+}
+
+function scoreRow(r) {
+  const vcp = Math.min(Math.max(r.vcp_score || 0, 0), 100);
+  const volRatio = Math.min((r.volume_ratio || 0) / 5, 1) * 100;
+  const delRatio = Math.min((r.delivery_volume_ratio || 0) / 5, 1) * 100;
+  const rsi = rsiScore(r.rsi14);
+  const trend = trendScore(r);
+  const breakout = r.breakout_flag ? 100 : 0;
+  const vcpFlag = r.vcp_flag ? 100 : 0;
+
+  return (
+    vcp * WEIGHTS.vcp +
+    volRatio * WEIGHTS.volRatio +
+    delRatio * WEIGHTS.delRatio +
+    rsi * WEIGHTS.rsi +
+    trend * WEIGHTS.trend +
+    breakout * WEIGHTS.breakout +
+    vcpFlag * WEIGHTS.vcpFlag
+  );
+}
+
+function shortlistHardFilters() {
   return {
-    layout: { background: { color: th.bg }, textColor: th.text, fontFamily: "Inter, sans-serif", fontSize: 11 },
-    grid: { vertLines: { color: th.grid }, horzLines: { color: th.grid } },
-    timeScale: { borderColor: th.grid, visible: !small },
-    rightPriceScale: { borderColor: th.grid },
-    crosshair: { mode: LightweightCharts.CrosshairMode.Normal },
-    handleScroll: true, handleScale: true,
+    minPrice: Number(document.getElementById('slMinPrice').value) || 0,
+    minVol: Number(document.getElementById('slMinVol').value) || 0,
+    maxAtr: Number(document.getElementById('slMaxAtr').value) || Infinity,
   };
 }
 
-function syncTimeScales(charts) {
-  charts.forEach((c, i) => {
-    c.timeScale().subscribeVisibleLogicalRangeChange(range => {
-      charts.forEach((other, j) => { if (i !== j) other.timeScale().setVisibleLogicalRange(range); });
+function passesHardFilters(r, hf) {
+  return (
+    (r.last_close || 0) >= hf.minPrice &&
+    (r.volume_ratio || 0) >= hf.minVol &&
+    (r.natr_pct || 999) <= hf.maxAtr
+  );
+}
+
+function renderShortlist() {
+  const tbody = document.getElementById('shortlistBody');
+  tbody.innerHTML = '';
+
+  const hf = shortlistHardFilters();
+  const topN = Number(document.getElementById('slTopN').value);
+
+  const ranked = ALL_ROWS
+    .filter(r => passesHardFilters(r, hf))
+    .map(r => ({ ...r, _score: scoreRow(r) }))
+    .sort((a, b) => b._score - a._score)
+    .slice(0, topN);
+
+  if (ranked.length === 0) {
+    const tr = document.createElement('tr');
+    const td = document.createElement('td');
+    td.colSpan = 11;
+    td.className = 'empty';
+    td.textContent = 'No candidates passed the hard filters. Loosen them above.';
+    tr.appendChild(td);
+    tbody.appendChild(tr);
+    document.getElementById('slMeta').textContent = '0 candidates';
+    return;
+  }
+
+  ranked.forEach((r, i) => {
+    const cls = r._score >= 70 ? 'high' : r._score >= 50 ? 'mid' : 'low';
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td class="left mono">${i + 1}</td>
+      <td class="left"><strong>${r.symbol ?? ''}</strong></td>
+      <td class="mono">${fmt(r.last_close)}</td>
+      <td class="mono ${(r.pct_change ?? 0) >= 0 ? 'up' : 'down'}">${fmt(r.pct_change)}%</td>
+      <td class="mono">${fmt(r.volume_ratio)}×</td>
+      <td class="mono">${fmt(r.delivery_volume_ratio)}×</td>
+      <td class="mono">${fmt(r.rsi14, 1)}</td>
+      <td class="mono">${fmt(r.vcp_score, 1)}</td>
+      <td class="left">${trendLabel(r)}</td>
+      <td>${r.breakout_flag ? '<span class="pill green">BO</span>' : '—'}</td>
+      <td class="score ${cls}">${r._score.toFixed(1)}</td>
+    `;
+    tbody.appendChild(tr);
+  });
+
+  document.getElementById('slMeta').textContent =
+    `${ranked.length} candidates · scored from ${ALL_ROWS.length} symbols`;
+}
+
+/* ============================================================
+   CSV export
+   ============================================================ */
+function downloadCSV(filename, header, lines) {
+  const csv = [header.join(',')].concat(lines).join('\n');
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = filename;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+function exportScreener() {
+  const cols = activeColumns();
+  const header = cols.map(c => c.label);
+  const lines = SCREENER_VIEW.map(r =>
+    cols.map(c => {
+      const raw = c.key === 'trend' ? trendLabel(r) : r[c.key];
+      return `"${String(raw ?? '').replace(/"/g, '""')}"`;
+    }).join(',')
+  );
+  downloadCSV('screener_export.csv', header, lines);
+}
+
+function exportShortlist() {
+  const hf = shortlistHardFilters();
+  const topN = Number(document.getElementById('slTopN').value);
+  const ranked = ALL_ROWS
+    .filter(r => passesHardFilters(r, hf))
+    .map(r => ({ ...r, _score: scoreRow(r) }))
+    .sort((a, b) => b._score - a._score)
+    .slice(0, topN);
+
+  const header = ['Rank', 'Symbol', 'LTP', '%Chg', 'VolRatio', 'DelVolRatio', 'RSI', 'VCP', 'Trend', 'Score'];
+  const lines = ranked.map((r, i) => [
+    i + 1,
+    r.symbol,
+    r.last_close,
+    r.pct_change,
+    r.volume_ratio,
+    r.delivery_volume_ratio,
+    r.rsi14,
+    r.vcp_score,
+    `"${trendLabel(r)}"`,
+    r._score.toFixed(1),
+  ].join(','));
+  downloadCSV('next_day_shortlist.csv', header, lines);
+}
+
+/* ============================================================
+   Data loading
+   ============================================================ */
+async function loadData() {
+  try {
+    const res = await fetch('data/index.json', { cache: 'no-cache' });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const json = await res.json();
+    ALL_ROWS = json.rows || json.data || (Array.isArray(json) ? json : []);
+    if (!Array.isArray(ALL_ROWS)) ALL_ROWS = [];
+
+    const generated =
+      json.meta?.generated_at ||
+      json.generated_at ||
+      json.generated ||
+      null;
+    const stamp = generated ? new Date(generated).toLocaleString() : new Date().toLocaleString();
+    document.getElementById('meta').textContent =
+      `${ALL_ROWS.length} symbols · updated ${stamp}`;
+
+    renderScreener();
+    renderShortlist();
+  } catch (e) {
+    document.getElementById('meta').textContent =
+      'Could not load data/index.json — make sure the pipeline has run and you are serving over HTTP.';
+    document.getElementById('screenerBody').innerHTML =
+      `<tr><td class="empty" colspan="14">Failed to load data: ${e.message}</td></tr>`;
+  }
+}
+
+/* ============================================================
+   Event wiring
+   ============================================================ */
+function wireScreener() {
+  const filterIds = [
+    'fSearch', 'fExch', 'fPctMin', 'fVolMin', 'fDelPctMin',
+    'fRsiMin', 'fRsiMax', 'fVcpMin', 'fTrend',
+    'fPriceMin', 'fPriceMax', 'fDelVolMin', 'fAtrMax',
+    'fMacd', 'fBreakout', 'fVcpFlag', 'fVolSurge', 'fDelBreakout',
+  ];
+  filterIds.forEach(id => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.addEventListener('input', renderScreener);
+    el.addEventListener('change', renderScreener);
+  });
+
+  document.getElementById('showAllCols').addEventListener('change', renderScreener);
+  document.getElementById('exportScreener').addEventListener('click', exportScreener);
+
+  document.getElementById('resetBtn').addEventListener('click', () => {
+    filterIds.forEach(id => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      if (el.tagName === 'SELECT') el.value = '';
+      else el.value = '';
+    });
+    renderScreener();
+  });
+}
+
+function wireShortlist() {
+  ['slTopN', 'slMinPrice', 'slMinVol', 'slMaxAtr'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.addEventListener('change', renderShortlist);
+  });
+  document.getElementById('slRefresh').addEventListener('click', renderShortlist);
+  document.getElementById('slExport').addEventListener('click', exportShortlist);
+}
+
+function wireTabs() {
+  document.querySelectorAll('.tab').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.tab').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      const tab = btn.dataset.tab;
+      document.querySelectorAll('.panel').forEach(p => p.classList.add('hidden'));
+      document.getElementById('tab-' + tab).classList.remove('hidden');
+      if (tab === 'shortlist') renderShortlist();
+      else renderScreener();
     });
   });
 }
 
-function renderTechnicalsTab() {
-  const { raw, meta } = currentDetailData;
-  const closes = raw.c;
-  const rsiArr = rsiCalc(closes, 14);
-  const { macdLine, signal, hist } = macdCalc(closes);
-  const th = chartTheme();
-
-  detailBody.innerHTML = `
-    <div id="chartRsi"></div>
-    <div id="chartMacd"></div>
-    <div class="section-title">Key Levels &amp; Trend</div>
-    <div class="stat-grid" id="statGrid"></div>`;
-
-  const rsiChart = LightweightCharts.createChart(document.getElementById("chartRsi"), chartOpts(th, true));
-  const rsiSeries = rsiChart.addLineSeries({ color: "#C2603F", lineWidth: 1.5 });
-  rsiSeries.setData(raw.t.map((t, i) => rsiArr[i] != null ? { time: t, value: rsiArr[i] } : null).filter(Boolean));
-  rsiChart.timeScale().fitContent();
-
-  const macdChart = LightweightCharts.createChart(document.getElementById("chartMacd"), chartOpts(th, true));
-  const macdSeries = macdChart.addLineSeries({ color: "#3D6E8F", lineWidth: 1.5 });
-  const signalSeries = macdChart.addLineSeries({ color: "#9C6B15", lineWidth: 1.5 });
-  const histSeries = macdChart.addHistogramSeries({});
-  macdSeries.setData(raw.t.map((t, i) => ({ time: t, value: macdLine[i] })));
-  signalSeries.setData(raw.t.map((t, i) => signal[i] != null ? { time: t, value: signal[i] } : null).filter(Boolean));
-  histSeries.setData(raw.t.map((t, i) => ({ time: t, value: hist[i], color: hist[i] >= 0 ? th.up : th.down })));
-  macdChart.timeScale().fitContent();
-
-  syncTimeScales([rsiChart, macdChart]);
-  activeChart = { rsi: { chart: rsiChart }, macd: { chart: macdChart } };
-
-  if (meta) {
-    const tiles = [
-      ["52W High", meta.high_52w], ["52W Low", meta.low_52w],
-      ["SMA20", meta.sma20], ["SMA50", meta.sma50], ["SMA200", meta.sma200],
-      ["ATR14", meta.atr14], ["ATR %", meta.natr_pct != null ? meta.natr_pct + "%" : "—"],
-      ["MACD", meta.macd], ["Signal", meta.macd_signal],
-      ["Off 52W Hi", meta.pct_off_high != null ? meta.pct_off_high + "%" : "—"],
-      ["Off 52W Lo", meta.pct_off_low != null ? meta.pct_off_low + "%" : "—"],
-      ["Lot Size", meta.lot_units], ["Sec ID", meta.sec_id],
-    ];
-    document.getElementById("statGrid").innerHTML = tiles.map(([k, v]) => `
-      <div class="stat-tile"><div class="k">${k}</div><div class="v">${v != null ? v : "—"}</div></div>
-    `).join("");
-  }
-}
-
-function renderDeliveryTab() {
-  const { raw, meta } = currentDetailData;
-  const th = chartTheme();
-
-  detailBody.innerHTML = `
-    <div class="section-title">Delivery % of Volume</div>
-    <div id="chartDel"></div>
-    <div class="section-title">Volume vs Delivery Volume</div>
-    <div id="chartVol2" style="width:100%; height:160px; border-radius:12px; overflow:hidden; border:1px solid var(--border);"></div>
-    <div class="section-title">Conviction Snapshot</div>
-    <div class="stat-grid" id="statGrid2"></div>`;
-
-  const delChart = LightweightCharts.createChart(document.getElementById("chartDel"), chartOpts(th, true));
-  const delSeries = delChart.addAreaSeries({
-    lineColor: "#2F7A4F", topColor: "rgba(47,122,79,0.35)", bottomColor: "rgba(47,122,79,0.02)",
-  });
-  delSeries.setData(raw.t.map((t, i) => ({ time: t, value: raw.delivery_per[i] || 0 })));
-  delChart.timeScale().fitContent();
-
-  const vol2Chart = LightweightCharts.createChart(document.getElementById("chartVol2"), chartOpts(th, true));
-  const totalVolSeries = vol2Chart.addHistogramSeries({ color: "#7A7466" + "55" });
-  const delVolSeries = vol2Chart.addHistogramSeries({ color: "#C2603F" });
-  totalVolSeries.setData(raw.t.map((t, i) => ({ time: t, value: raw.v[i] })));
-  delVolSeries.setData(raw.t.map((t, i) => ({ time: t, value: raw.delivery_volume[i] || 0 })));
-  vol2Chart.timeScale().fitContent();
-
-  syncTimeScales([delChart, vol2Chart]);
-  activeChart = { del: { chart: delChart }, vol2: { chart: vol2Chart } };
-
-  if (meta) {
-    const tiles = [
-      ["Last Volume", meta.last_volume?.toLocaleString()],
-      ["Avg Vol 20d", meta.avg_volume_20?.toLocaleString()],
-      ["Volume Ratio", meta.volume_ratio + "x"],
-      ["Last Delivery %", meta.last_delivery_pct + "%"],
-      ["Avg Delivery % 20d", meta.avg_delivery_pct_20 + "%"],
-      ["Last Delivery Vol", meta.last_delivery_volume?.toLocaleString()],
-      ["Avg Delivery Vol 20d", meta.avg_delivery_volume_20?.toLocaleString()],
-      ["Delivery Vol Ratio", meta.delivery_volume_ratio + "x"],
-    ];
-    document.getElementById("statGrid2").innerHTML = tiles.map(([k, v]) => `
-      <div class="stat-tile"><div class="k">${k}</div><div class="v">${v != null ? v : "—"}</div></div>
-    `).join("");
-  }
-}
-
+/* ============================================================
+   Init
+   ============================================================ */
+wireTabs();
+wireScreener();
+wireShortlist();
 loadData();
 </script>
 </body>
